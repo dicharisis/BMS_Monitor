@@ -1,0 +1,255 @@
+# CANopen SDO Client Configuration
+# This file defines the SDO operations to be performed by the CANopen client
+
+# CAN Interface Configuration
+can_interface:
+  interface: pcan
+  channel: PCAN_USBBUS1
+  bitrate: 500000
+
+# Node configuration
+nodes:
+  - node_id: 1
+    name: "BMS_Controller"
+    sdo_timeout: 1.0  # SDO timeout in seconds
+
+    # SDO Operations
+    sdo_operations:
+      # Device Information (Read Operations)
+      - name: "device_type"
+        index: 0x1000
+        subindex: 0x00
+        operation: read
+        data_type: uint32
+        size: 4
+        description: "Device Type"
+        poll_interval: 5.0  # Poll every 5 seconds
+        log_enabled: true
+
+      - name: "error_register"
+        index: 0x1001
+        subindex: 0x00
+        operation: read
+        data_type: uint8
+        size: 1
+        description: "Error Register"
+        poll_interval: 1.0
+        log_enabled: true
+
+      - name: "manufacturer_device_name"
+        index: 0x1008
+        subindex: 0x00
+        operation: read
+        data_type: string
+        size: 32
+        description: "Manufacturer Device Name"
+        poll_interval: 60.0
+        log_enabled: false
+
+      - name: "hardware_version"
+        index: 0x1009
+        subindex: 0x00
+        operation: read
+        data_type: string
+        size: 16
+        description: "Hardware Version"
+        poll_interval: 60.0
+        log_enabled: false
+
+      - name: "software_version"
+        index: 0x100A
+        subindex: 0x00
+        operation: read
+        data_type: string
+        size: 16
+        description: "Software Version"
+        poll_interval: 60.0
+        log_enabled: false
+
+      # BMS Specific Parameters
+      - name: "battery_voltage"
+        index: 0x2000
+        subindex: 0x01
+        operation: read
+        data_type: float32
+        size: 4
+        description: "Battery Pack Voltage (V)"
+        poll_interval: 0.5
+        log_enabled: true
+        unit: "V"
+        min_value: 0
+        max_value: 100
+
+      - name: "battery_current"
+        index: 0x2000
+        subindex: 0x02
+        operation: read
+        data_type: float32
+        size: 4
+        description: "Battery Pack Current (A)"
+        poll_interval: 0.5
+        log_enabled: true
+        unit: "A"
+        min_value: -200
+        max_value: 200
+
+      - name: "state_of_charge"
+        index: 0x2000
+        subindex: 0x03
+        operation: read
+        data_type: uint8
+        size: 1
+        description: "State of Charge (%)"
+        poll_interval: 1.0
+        log_enabled: true
+        unit: "%"
+        min_value: 0
+        max_value: 100
+
+      - name: "state_of_health"
+        index: 0x2000
+        subindex: 0x04
+        operation: read
+        data_type: uint8
+        size: 1
+        description: "State of Health (%)"
+        poll_interval: 5.0
+        log_enabled: true
+        unit: "%"
+        min_value: 0
+        max_value: 100
+
+      - name: "cell_temperature_1"
+        index: 0x2001
+        subindex: 0x01
+        operation: read
+        data_type: int16
+        size: 2
+        description: "Cell Temperature 1 (0.1 C)"
+        poll_interval: 1.0
+        log_enabled: true
+        unit: "C"
+        scale: 0.1
+        min_value: -40
+        max_value: 85
+
+      - name: "cell_temperature_2"
+        index: 0x2001
+        subindex: 0x02
+        operation: read
+        data_type: int16
+        size: 2
+        description: "Cell Temperature 2 (0.1 C)"
+        poll_interval: 1.0
+        log_enabled: true
+        unit: "C"
+        scale: 0.1
+        min_value: -40
+        max_value: 85
+
+      - name: "cell_voltage_1"
+        index: 0x2002
+        subindex: 0x01
+        operation: read
+        data_type: uint16
+        size: 2
+        description: "Cell 1 Voltage (mV)"
+        poll_interval: 1.0
+        log_enabled: true
+        unit: "mV"
+        min_value: 2500
+        max_value: 4200
+
+      - name: "cell_voltage_2"
+        index: 0x2002
+        subindex: 0x02
+        operation: read
+        data_type: uint16
+        size: 2
+        description: "Cell 2 Voltage (mV)"
+        poll_interval: 1.0
+        log_enabled: true
+        unit: "mV"
+        min_value: 2500
+        max_value: 4200
+
+      - name: "cell_voltage_3"
+        index: 0x2002
+        subindex: 0x03
+        operation: read
+        data_type: uint16
+        size: 2
+        description: "Cell 3 Voltage (mV)"
+        poll_interval: 1.0
+        log_enabled: true
+        unit: "mV"
+        min_value: 2500
+        max_value: 4200
+
+      - name: "cell_voltage_4"
+        index: 0x2002
+        subindex: 0x04
+        operation: read
+        data_type: uint16
+        size: 2
+        description: "Cell 4 Voltage (mV)"
+        poll_interval: 1.0
+        log_enabled: true
+        unit: "mV"
+        min_value: 2500
+        max_value: 4200
+
+      # Write Operations
+      - name: "charge_enable"
+        index: 0x2100
+        subindex: 0x01
+        operation: write
+        data_type: uint8
+        size: 1
+        description: "Charge Enable (0=Off, 1=On)"
+        default_value: 0
+        log_enabled: true
+
+      - name: "discharge_enable"
+        index: 0x2100
+        subindex: 0x02
+        operation: write
+        data_type: uint8
+        size: 1
+        description: "Discharge Enable (0=Off, 1=On)"
+        default_value: 0
+        log_enabled: true
+
+      - name: "max_charge_current"
+        index: 0x2101
+        subindex: 0x01
+        operation: write
+        data_type: float32
+        size: 4
+        description: "Maximum Charge Current (A)"
+        default_value: 50.0
+        log_enabled: true
+        unit: "A"
+        min_value: 0
+        max_value: 100
+
+      - name: "max_discharge_current"
+        index: 0x2101
+        subindex: 0x02
+        operation: write
+        data_type: float32
+        size: 4
+        description: "Maximum Discharge Current (A)"
+        default_value: 100.0
+        log_enabled: true
+        unit: "A"
+        min_value: 0
+        max_value: 200
+
+# Logging Configuration
+logging:
+  enabled: true
+  file_path: "logs/canopen_data.log"
+  format: "csv"  # csv or json
+  buffer_size: 100
+  flush_interval: 5.0  # seconds
