@@ -1,0 +1,24 @@
+# BMS Monitor - Python Dependencies
+
+# Web Framework
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+websockets>=12.0
+
+# CANopen Communication
+canopen>=2.2.0
+python-can>=4.3.0
+
+# Configuration
+pyyaml>=6.0.1
+
+# Data validation
+pydantic>=2.5.0
+
+# Optional: For PCAN interface on Linux
+# python-can[pcan]
+
+# Development dependencies (optional)
+# pytest>=8.0.0
+# pytest-asyncio>=0.23.0
+# httpx>=0.26.0

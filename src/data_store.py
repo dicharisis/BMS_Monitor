@@ -1,0 +1,337 @@
+"""
+Thread-safe data store for CANopen SDO values.
+Provides concurrent read/write access to SDO data from multiple threads.
+"""
+
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Callable
+from datetime import datetime
+from collections import deque
+import json
+import csv
+import os
+
+
+@dataclass
+class SDOValue:
+    """Represents a single SDO value with metadata."""
+    name: str
+    index: int
+    subindex: int
+    value: Any = None
+    raw_value: bytes = b''
+    data_type: str = "uint32"
+    size: int = 4
+    description: str = ""
+    unit: str = ""
+    scale: float = 1.0
+    min_value: Optional[float] = None
+    max_value: Optional[float] = None
+    operation: str = "read"  # read or write
+    poll_interval: float = 1.0
+    log_enabled: bool = False
+    last_update: Optional[datetime] = None
+    last_error: Optional[str] = None
+    error_count: int = 0
+    read_count: int = 0
+    write_count: int = 0
+
+    def to_dict(self) -> Dict:
+        """Convert to dictionary for JSON serialization."""
+        return {
+            "name": self.name,
+            "index": hex(self.index),
+            "subindex": hex(self.subindex),
+            "value": self.value,
+            "scaled_value": self.get_scaled_value(),
+            "data_type": self.data_type,
+            "description": self.description,
+            "unit": self.unit,
+            "operation": self.operation,
+            "poll_interval": self.poll_interval,
+            "last_update": self.last_update.isoformat() if self.last_update else None,
+            "last_error": self.last_error,
+            "error_count": self.error_count,
+            "read_count": self.read_count,
+            "write_count": self.write_count,
+            "min_value": self.min_value,
+            "max_value": self.max_value,
+        }
+
+    def get_scaled_value(self) -> Any:
+        """Get the value with scale applied."""
+        if self.value is None:
+            return None
+        if isinstance(self.value, (int, float)) and self.scale != 1.0:
+            return self.value * self.scale
+        return self.value
+
+
+@dataclass
+class NodeData:
+    """Represents all data for a single CANopen node."""
+    node_id: int
+    name: str
+    sdo_timeout: float = 1.0
+    values: Dict[str, SDOValue] = field(default_factory=dict)
+    is_connected: bool = False
+    last_communication: Optional[datetime] = None
+
+    def to_dict(self) -> Dict:
+        """Convert to dictionary for JSON serialization."""
+        return {
+            "node_id": self.node_id,
+            "name": self.name,
+            "is_connected": self.is_connected,
+            "last_communication": self.last_communication.isoformat() if self.last_communication else None,
+            "values": {k: v.to_dict() for k, v in self.values.items()}
+        }
+
+
+class DataLogger:
+    """Handles logging of SDO data to files."""
+
+    def __init__(self, file_path: str, format: str = "csv",
+                 buffer_size: int = 100, flush_interval: float = 5.0):
+        self.file_path = file_path
+        self.format = format
+        self.buffer_size = buffer_size
+        self.flush_interval = flush_interval
+        self.buffer: List[Dict] = []
+        self.lock = threading.Lock()
+        self.last_flush = time.time()
+        self._ensure_log_directory()
+
+    def _ensure_log_directory(self):
+        """Ensure the log directory exists."""
+        log_dir = os.path.dirname(self.file_path)
+        if log_dir and not os.path.exists(log_dir):
+            os.makedirs(log_dir)
+
+    def log(self, node_id: int, sdo_value: SDOValue):
+        """Add a log entry to the buffer."""
+        entry = {
+            "timestamp": datetime.now().isoformat(),
+            "node_id": node_id,
+            "name": sdo_value.name,
+            "index": hex(sdo_value.index),
+            "subindex": hex(sdo_value.subindex),
+            "value": sdo_value.value,
+            "scaled_value": sdo_value.get_scaled_value(),
+            "unit": sdo_value.unit,
+            "operation": sdo_value.operation,
+        }
+
+        with self.lock:
+            self.buffer.append(entry)
+            if len(self.buffer) >= self.buffer_size or \
+               (time.time() - self.last_flush) >= self.flush_interval:
+                self._flush()
+
+    def _flush(self):
+        """Flush the buffer to file."""
+        if not self.buffer:
+            return
+
+        if self.format == "csv":
+            self._flush_csv()
+        else:
+            self._flush_json()
+
+        self.buffer.clear()
+        self.last_flush = time.time()
+
+    def _flush_csv(self):
+        """Flush buffer to CSV file."""
+        file_exists = os.path.exists(self.file_path)
+        with open(self.file_path, "a", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=self.buffer[0].keys())
+            if not file_exists:
+                writer.writeheader()
+            writer.writerows(self.buffer)
+
+    def _flush_json(self):
+        """Flush buffer to JSON lines file."""
+        with open(self.file_path, "a") as f:
+            for entry in self.buffer:
+                f.write(json.dumps(entry) + "\n")
+
+    def flush_now(self):
+        """Force flush the buffer immediately."""
+        with self.lock:
+            self._flush()
+
+
+class DataStore:
+    """
+    Thread-safe data store for all CANopen SDO values.
+    Provides concurrent access from the CANopen thread and web server.
+    """
+
+    def __init__(self):
+        self._lock = threading.RLock()
+        self._nodes: Dict[int, NodeData] = {}
+        self._subscribers: List[Callable[[int, str, SDOValue], None]] = []
+        self._history: Dict[str, deque] = {}  # name -> deque of (timestamp, value)
+        self._history_max_len = 1000
+        self._logger: Optional[DataLogger] = None
+        self._logging_enabled = False
+
+    def configure_logging(self, enabled: bool, file_path: str = "logs/canopen_data.log",
+                         format: str = "csv", buffer_size: int = 100,
+                         flush_interval: float = 5.0):
+        """Configure data logging."""
+        self._logging_enabled = enabled
+        if enabled:
+            self._logger = DataLogger(file_path, format, buffer_size, flush_interval)
+
+    def add_node(self, node_id: int, name: str, sdo_timeout: float = 1.0) -> NodeData:
+        """Add a new node to the data store."""
+        with self._lock:
+            node = NodeData(node_id=node_id, name=name, sdo_timeout=sdo_timeout)
+            self._nodes[node_id] = node
+            return node
+
+    def get_node(self, node_id: int) -> Optional[NodeData]:
+        """Get a node by ID."""
+        with self._lock:
+            return self._nodes.get(node_id)
+
+    def add_sdo_value(self, node_id: int, sdo_value: SDOValue):
+        """Add an SDO value definition to a node."""
+        with self._lock:
+            if node_id not in self._nodes:
+                raise ValueError(f"Node {node_id} not found")
+            self._nodes[node_id].values[sdo_value.name] = sdo_value
+            # Initialize history for this value
+            history_key = f"{node_id}:{sdo_value.name}"
+            self._history[history_key] = deque(maxlen=self._history_max_len)
+
+    def update_value(self, node_id: int, name: str, value: Any,
+                    raw_value: bytes = b'', error: Optional[str] = None):
+        """Update an SDO value. Thread-safe."""
+        with self._lock:
+            if node_id not in self._nodes:
+                return
+            node = self._nodes[node_id]
+            if name not in node.values:
+                return
+
+            sdo_value = node.values[name]
+            sdo_value.value = value
+            sdo_value.raw_value = raw_value
+            sdo_value.last_update = datetime.now()
+
+            if error:
+                sdo_value.last_error = error
+                sdo_value.error_count += 1
+            else:
+                sdo_value.last_error = None
+                if sdo_value.operation == "read":
+                    sdo_value.read_count += 1
+                else:
+                    sdo_value.write_count += 1
+
+            # Update node communication status
+            node.is_connected = error is None
+            if error is None:
+                node.last_communication = datetime.now()
+
+            # Store in history
+            history_key = f"{node_id}:{name}"
+            if history_key in self._history:
+                self._history[history_key].append((datetime.now(), value))
+
+            # Log if enabled
+            if self._logging_enabled and self._logger and sdo_value.log_enabled and error is None:
+                self._logger.log(node_id, sdo_value)
+
+            # Notify subscribers
+            for callback in self._subscribers:
+                try:
+                    callback(node_id, name, sdo_value)
+                except Exception:
+                    pass
+
+    def get_value(self, node_id: int, name: str) -> Optional[SDOValue]:
+        """Get an SDO value by node ID and name."""
+        with self._lock:
+            if node_id not in self._nodes:
+                return None
+            return self._nodes[node_id].values.get(name)
+
+    def set_write_value(self, node_id: int, name: str, value: Any) -> bool:
+        """Set a value to be written. Returns True if successful."""
+        with self._lock:
+            if node_id not in self._nodes:
+                return False
+            node = self._nodes[node_id]
+            if name not in node.values:
+                return False
+            sdo_value = node.values[name]
+            if sdo_value.operation != "write":
+                return False
+            sdo_value.value = value
+            return True
+
+    def get_all_values(self, node_id: Optional[int] = None) -> Dict:
+        """Get all values, optionally filtered by node ID."""
+        with self._lock:
+            if node_id is not None:
+                if node_id not in self._nodes:
+                    return {}
+                return self._nodes[node_id].to_dict()
+            return {nid: node.to_dict() for nid, node in self._nodes.items()}
+
+    def get_read_values(self, node_id: int) -> List[SDOValue]:
+        """Get all read operation values for a node."""
+        with self._lock:
+            if node_id not in self._nodes:
+                return []
+            return [v for v in self._nodes[node_id].values.values()
+                    if v.operation == "read"]
+
+    def get_write_values(self, node_id: int) -> List[SDOValue]:
+        """Get all write operation values for a node."""
+        with self._lock:
+            if node_id not in self._nodes:
+                return []
+            return [v for v in self._nodes[node_id].values.values()
+                    if v.operation == "write"]
+
+    def get_history(self, node_id: int, name: str,
+                   limit: int = 100) -> List[tuple]:
+        """Get value history for a specific SDO value."""
+        with self._lock:
+            history_key = f"{node_id}:{name}"
+            if history_key not in self._history:
+                return []
+            history = list(self._history[history_key])
+            return history[-limit:]
+
+    def subscribe(self, callback: Callable[[int, str, SDOValue], None]):
+        """Subscribe to value updates."""
+        with self._lock:
+            self._subscribers.append(callback)
+
+    def unsubscribe(self, callback: Callable[[int, str, SDOValue], None]):
+        """Unsubscribe from value updates."""
+        with self._lock:
+            if callback in self._subscribers:
+                self._subscribers.remove(callback)
+
+    def get_nodes(self) -> List[int]:
+        """Get list of all node IDs."""
+        with self._lock:
+            return list(self._nodes.keys())
+
+    def flush_logs(self):
+        """Force flush any pending log entries."""
+        if self._logger:
+            self._logger.flush_now()
+
+
+# Global data store instance
+data_store = DataStore()
