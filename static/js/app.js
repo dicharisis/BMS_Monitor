@@ -11,6 +11,7 @@ class BMSMonitor {
         this.reconnectDelay = 1000;
         this.data = {};
         this.nodeId = 1;
+        this.nodesInfo = [];
         this.categories = [];
         this.tabs = [];
         this.activeTabIndex = 0;
@@ -94,13 +95,17 @@ class BMSMonitor {
     handleMessage(message) {
         switch (message.type) {
             case 'initial':
-                // Store categories and tabs from initial message
+                // Store node info, categories and tabs from initial message
+                if (message.nodes_info) {
+                    this.nodesInfo = message.nodes_info;
+                }
                 if (message.categories) {
                     this.categories = message.categories;
                 }
                 if (message.tabs) {
                     this.tabs = message.tabs;
                 }
+                this.buildDeviceBanner();
                 this.buildTabUI();
                 this.handleFullUpdate(message.data);
                 break;
@@ -120,6 +125,34 @@ class BMSMonitor {
 
         document.getElementById('lastUpdate').textContent =
             `Last update: ${new Date().toLocaleTimeString()}`;
+    }
+
+    // Build the device info banner showing node identity and category
+    buildDeviceBanner() {
+        const bannerEl = document.getElementById('deviceBanner');
+        if (!bannerEl || !this.nodesInfo.length) return;
+
+        bannerEl.innerHTML = this.nodesInfo.map(node => {
+            const category = node.device_category || 'Unknown Device';
+            const name = node.name || `Node ${node.node_id}`;
+            const nodeData = this.data[node.node_id];
+            const connected = nodeData && nodeData.is_connected;
+            const statusClass = connected ? 'device-online' : 'device-pending';
+            const statusText = connected ? 'ONLINE' : 'WAITING';
+
+            return `
+                <div class="device-card">
+                    <div class="device-card-left">
+                        <span class="device-category-label">${this.escapeHtml(category)}</span>
+                        <span class="device-node-name">${this.escapeHtml(name)}</span>
+                    </div>
+                    <div class="device-card-right">
+                        <span class="device-node-id">Node ${node.node_id}</span>
+                        <span class="device-status ${statusClass}">${statusText}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
     }
 
     // Build the tab navigation and content panes from categories
@@ -178,6 +211,9 @@ class BMSMonitor {
         if (nodeIds.length > 0) {
             this.nodeId = parseInt(nodeIds[0]);
             const nodeData = data[this.nodeId];
+
+            // Refresh device banner status indicators
+            this.buildDeviceBanner();
 
             if (nodeData && nodeData.values) {
                 this.updateAllCategories(nodeData.values);

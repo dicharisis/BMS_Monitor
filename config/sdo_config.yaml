@@ -7,10 +7,15 @@ can_interface:
   channel: PCAN_USBBUS1
   bitrate: 500000
 
+# Minimum delay between consecutive SDO requests (seconds)
+# Prevents CAN bus flooding; typical requirement is >= 15 ms
+min_sdo_interval: 0.015
+
 # Node configuration
 nodes:
   - node_id: 1
     name: "BMS_Controller"
+    device_category: "Battery Management System"
     sdo_timeout: 1.0  # SDO timeout in seconds
 
     # SDO Operations

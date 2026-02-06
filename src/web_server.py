@@ -213,7 +213,7 @@ class WebServer:
             logger.info(f"WebSocket client connected. Total: {len(self._websocket_clients)}")
 
             try:
-                # Send initial data including categories
+                # Send initial data including categories and node info
                 categories = self.store.get_categories()
                 tabs = []
                 for i in range(0, len(categories), 3):
@@ -224,11 +224,23 @@ class WebServer:
                         "categories": tab_categories,
                     })
 
+                # Build node info list for device category display
+                nodes_info = []
+                for nid in self.store.get_nodes():
+                    node = self.store.get_node(nid)
+                    if node:
+                        nodes_info.append({
+                            "node_id": node.node_id,
+                            "name": node.name,
+                            "device_category": node.device_category,
+                        })
+
                 initial_data = {
                     "type": "initial",
                     "data": self.store.get_all_values(),
                     "categories": categories,
                     "tabs": tabs,
+                    "nodes_info": nodes_info,
                     "timestamp": datetime.now().isoformat()
                 }
                 await websocket.send_json(initial_data)
