@@ -1,60 +1,70 @@
-/* CSS Custom Properties (Variables) */
+/* ============================================================
+   BMS Monitor - Industrial Theme
+   SCADA/HMI-inspired design with modern CSS techniques
+   ============================================================ */
+
+/* CSS Custom Properties */
 :root {
-    /* Colors - Dark Theme */
-    --color-bg-primary: #0f172a;
-    --color-bg-secondary: #1e293b;
-    --color-bg-tertiary: #334155;
-    --color-bg-card: #1e293b;
-    --color-border: #475569;
-    --color-text-primary: #f1f5f9;
-    --color-text-secondary: #94a3b8;
-    --color-text-muted: #64748b;
+    /* Industrial Dark Palette */
+    --color-bg-primary:     #111214;
+    --color-bg-secondary:   #1a1c20;
+    --color-bg-tertiary:    #22252a;
+    --color-bg-card:        #1e2024;
+    --color-bg-inset:       #0d0e10;
+    --color-border:         #2d3138;
+    --color-border-light:   #3a3f48;
+    --color-border-highlight: #44494f;
 
-    /* Accent Colors */
-    --color-accent: #3b82f6;
-    --color-accent-hover: #2563eb;
-    --color-success: #22c55e;
-    --color-warning: #f59e0b;
-    --color-danger: #ef4444;
-    --color-info: #06b6d4;
+    /* Text */
+    --color-text-primary:   #d4d7dc;
+    --color-text-secondary: #8b919a;
+    --color-text-muted:     #5c6370;
+    --color-text-label:     #6b7280;
 
-    /* Battery-specific colors */
-    --color-voltage: #8b5cf6;
-    --color-current: #f59e0b;
-    --color-soc: #22c55e;
-    --color-temperature: #ef4444;
+    /* Functional Status Colors */
+    --color-accent:         #3d8bcc;
+    --color-accent-hover:   #4a9de0;
+    --color-success:        #2ecc40;
+    --color-warning:        #e6a817;
+    --color-danger:         #d63031;
+    --color-info:           #0097a7;
 
-    /* Spacing */
-    --spacing-xs: 0.25rem;
-    --spacing-sm: 0.5rem;
-    --spacing-md: 1rem;
-    --spacing-lg: 1.5rem;
-    --spacing-xl: 2rem;
-    --spacing-2xl: 3rem;
+    /* Data Colors */
+    --color-voltage:        #4fc3f7;
+    --color-current:        #ffb74d;
+    --color-soc:            #66bb6a;
+    --color-temperature:    #ef5350;
+    --color-data-cyan:      #26c6da;
 
-    /* Border Radius */
-    --radius-sm: 0.375rem;
-    --radius-md: 0.5rem;
-    --radius-lg: 0.75rem;
-    --radius-xl: 1rem;
+    /* Spacing - tighter for information density */
+    --spacing-xs:  0.2rem;
+    --spacing-sm:  0.4rem;
+    --spacing-md:  0.75rem;
+    --spacing-lg:  1rem;
+    --spacing-xl:  1.5rem;
+    --spacing-2xl: 2rem;
 
-    /* Shadows */
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-    --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.3);
+    /* Sharp Corners */
+    --radius-sm:  2px;
+    --radius-md:  2px;
+    --radius-lg:  3px;
+    --radius-xl:  3px;
 
-    /* Transitions */
-    --transition-fast: 150ms ease;
-    --transition-normal: 250ms ease;
-    --transition-slow: 350ms ease;
+    /* Industrial Shadows - subtle inset/outset */
+    --shadow-panel:  inset 0 1px 0 rgba(255,255,255,0.04), 0 1px 3px rgba(0,0,0,0.4);
+    --shadow-inset:  inset 0 1px 3px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(0,0,0,0.2);
+    --shadow-raised: 0 1px 0 rgba(255,255,255,0.05), 0 2px 4px rgba(0,0,0,0.3);
 
-    /* Font */
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    /* Transitions - snappy */
+    --transition-fast:   100ms ease;
+    --transition-normal: 180ms ease;
+
+    /* Font - utilitarian */
+    --font-sans: 'Segoe UI', Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    --font-mono: 'Consolas', 'SF Mono', 'Fira Mono', 'Courier New', monospace;
 }
 
-/* Reset & Base Styles */
+/* Reset & Base */
 *, *::before, *::after {
     box-sizing: border-box;
     margin: 0;
@@ -62,16 +72,16 @@
 }
 
 html {
-    font-size: 16px;
-    scroll-behavior: smooth;
+    font-size: 14px;
 }
 
 body {
     font-family: var(--font-sans);
     background: var(--color-bg-primary);
     color: var(--color-text-primary);
-    line-height: 1.6;
+    line-height: 1.5;
     min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
 }
 
 /* App Container */
@@ -81,15 +91,27 @@ body {
     min-height: 100vh;
 }
 
-/* Header */
+/* ============================================================
+   HEADER - Industrial top bar
+   ============================================================ */
 .header {
     background: var(--color-bg-secondary);
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 2px solid var(--color-border);
     padding: var(--spacing-md) var(--spacing-xl);
     position: sticky;
     top: 0;
     z-index: 100;
-    backdrop-filter: blur(10px);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+
+.header::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255,255,255,0.04);
 }
 
 .header-content {
@@ -107,54 +129,66 @@ body {
 }
 
 .logo-icon {
-    width: 40px;
-    height: 40px;
-    color: var(--color-accent);
+    width: 32px;
+    height: 32px;
+    color: var(--color-data-cyan);
+    opacity: 0.9;
 }
 
 .logo h1 {
-    font-size: 1.5rem;
-    font-weight: 700;
-    background: linear-gradient(135deg, var(--color-accent), var(--color-info));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
 
+/* Connection Status - LED style */
 .connection-status {
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);
     padding: var(--spacing-sm) var(--spacing-md);
-    background: var(--color-bg-tertiary);
-    border-radius: var(--radius-lg);
-    font-size: 0.875rem;
+    background: var(--color-bg-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
+    font-family: var(--font-mono);
+    color: var(--color-text-secondary);
+    box-shadow: var(--shadow-inset);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 
 .status-dot {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background: var(--color-warning);
-    animation: pulse 2s infinite;
+    box-shadow: 0 0 6px currentColor;
+    animation: led-blink 1.5s step-end infinite;
 }
 
 .connection-status.connected .status-dot {
     background: var(--color-success);
+    box-shadow: 0 0 6px var(--color-success);
     animation: none;
 }
 
 .connection-status.disconnected .status-dot {
     background: var(--color-danger);
+    box-shadow: 0 0 6px var(--color-danger);
     animation: none;
 }
 
-@keyframes pulse {
+@keyframes led-blink {
     0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
+    50% { opacity: 0.3; }
 }
 
-/* Main Content */
+/* ============================================================
+   MAIN CONTENT
+   ============================================================ */
 .main-content {
     flex: 1;
     padding: var(--spacing-xl);
@@ -163,41 +197,54 @@ body {
     width: 100%;
 }
 
-/* ========== Tab Navigation ========== */
+/* ============================================================
+   TAB NAVIGATION - Industrial selector bar
+   ============================================================ */
 .tab-navigation {
     display: flex;
-    gap: var(--spacing-xs);
+    gap: 1px;
     margin-bottom: var(--spacing-lg);
-    border-bottom: 2px solid var(--color-border);
-    padding-bottom: 0;
+    background: var(--color-border);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 0;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
 }
 
 .tab-button {
     padding: var(--spacing-md) var(--spacing-lg);
-    background: none;
+    background: var(--color-bg-secondary);
     border: none;
-    border-bottom: 3px solid transparent;
     color: var(--color-text-muted);
     font-family: var(--font-sans);
-    font-size: 0.875rem;
-    font-weight: 500;
+    font-size: 0.78rem;
+    font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
-    transition: color var(--transition-fast), border-color var(--transition-fast);
-    margin-bottom: -2px;
+    transition: background var(--transition-fast), color var(--transition-fast);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    position: relative;
+}
+
+.tab-button:first-child {
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.tab-button:last-child {
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .tab-button:hover {
     color: var(--color-text-secondary);
-    border-bottom-color: var(--color-bg-tertiary);
+    background: var(--color-bg-tertiary);
 }
 
 .tab-button.active {
-    color: var(--color-accent);
-    border-bottom-color: var(--color-accent);
-    font-weight: 600;
+    color: var(--color-data-cyan);
+    background: var(--color-bg-tertiary);
+    box-shadow: inset 0 -2px 0 var(--color-data-cyan);
 }
 
 /* Tab Content */
@@ -213,7 +260,9 @@ body {
     display: block;
 }
 
-/* Category Columns - 3 per tab */
+/* ============================================================
+   CATEGORY GRID
+   ============================================================ */
 .category-columns {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -221,34 +270,38 @@ body {
 }
 
 .category-section {
-    min-height: 200px;
+    min-height: 150px;
 }
 
 .category-content {
     display: flex;
     flex-direction: column;
-    gap: var(--spacing-md);
+    gap: var(--spacing-sm);
 }
 
 .category-empty {
     color: var(--color-text-muted);
-    font-size: 0.875rem;
+    font-size: 0.8rem;
     text-align: center;
     padding: var(--spacing-xl);
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
 }
 
-/* ========== Cards ========== */
+/* ============================================================
+   CARDS - Industrial panels
+   ============================================================ */
 .card {
     background: var(--color-bg-card);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     padding: var(--spacing-lg);
-    transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+    box-shadow: var(--shadow-panel);
 }
 
 .card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
+    border-color: var(--color-border-light);
 }
 
 .card-header {
@@ -256,30 +309,36 @@ body {
     justify-content: space-between;
     align-items: center;
     margin-bottom: var(--spacing-md);
+    padding-bottom: var(--spacing-sm);
+    border-bottom: 1px solid var(--color-border);
 }
 
 .card-header h3 {
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--color-text-secondary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text-label);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.08em;
 }
 
 .card-icon {
-    font-size: 1.25rem;
+    font-size: 1rem;
 }
 
-/* ========== Value Items (read values in categories) ========== */
+/* ============================================================
+   VALUE ITEMS - Data readouts
+   ============================================================ */
 .value-item {
-    background: var(--color-bg-tertiary);
-    border-radius: var(--radius-md);
+    background: var(--color-bg-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
     padding: var(--spacing-md);
-    transition: background var(--transition-fast);
+    box-shadow: var(--shadow-inset);
+    transition: border-color var(--transition-fast);
 }
 
 .value-item:hover {
-    background: var(--color-bg-primary);
+    border-color: var(--color-border-highlight);
 }
 
 .value-item-header {
@@ -290,8 +349,11 @@ body {
 }
 
 .value-item-name {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
 }
 
 .value-item-body {
@@ -301,21 +363,23 @@ body {
 }
 
 .value-item-number {
-    font-size: 1.5rem;
+    font-size: 1.4rem;
     font-weight: 700;
     font-family: var(--font-mono);
-    color: var(--color-voltage);
+    color: var(--color-data-cyan);
     line-height: 1;
 }
 
 .value-item-unit {
-    font-size: 0.875rem;
-    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
 }
 
 .value-sparkline {
-    height: 30px;
+    height: 24px;
     margin-top: var(--spacing-sm);
+    opacity: 0.7;
 }
 
 .value-sparkline svg {
@@ -323,11 +387,15 @@ body {
     height: 100%;
 }
 
-/* ========== Decomposed Bit Values ========== */
+/* ============================================================
+   DECOMPOSED BIT VALUES - Register view
+   ============================================================ */
 .decomposed-value {
-    background: var(--color-bg-tertiary);
-    border-radius: var(--radius-md);
+    background: var(--color-bg-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
     padding: var(--spacing-md);
+    box-shadow: var(--shadow-inset);
 }
 
 .decomposed-header {
@@ -335,26 +403,31 @@ body {
     justify-content: space-between;
     align-items: center;
     margin-bottom: var(--spacing-md);
+    padding-bottom: var(--spacing-sm);
+    border-bottom: 1px solid var(--color-border);
 }
 
 .decomposed-title {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 700;
     color: var(--color-text-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .decomposed-raw {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-family: var(--font-mono);
-    color: var(--color-text-muted);
+    color: var(--color-data-cyan);
     background: var(--color-bg-primary);
     padding: var(--spacing-xs) var(--spacing-sm);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
 }
 
 .bit-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
     gap: var(--spacing-sm);
 }
 
@@ -362,17 +435,19 @@ body {
     padding: var(--spacing-sm) var(--spacing-md);
     border-radius: var(--radius-sm);
     border-left: 3px solid transparent;
-    transition: background var(--transition-fast);
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    transition: border-color var(--transition-fast);
 }
 
 .bit-item.bit-active {
-    background: rgba(34, 197, 94, 0.1);
-    border-left-color: var(--color-success);
+    border-left: 3px solid var(--color-success);
+    background: rgba(46, 204, 64, 0.06);
 }
 
 .bit-item.bit-inactive {
-    background: rgba(100, 116, 139, 0.1);
-    border-left-color: var(--color-text-muted);
+    border-left: 3px solid var(--color-text-muted);
+    background: var(--color-bg-secondary);
 }
 
 .bit-header {
@@ -383,27 +458,33 @@ body {
 }
 
 .bit-name {
-    font-size: 0.75rem;
-    font-weight: 500;
+    font-size: 0.7rem;
+    font-weight: 600;
     color: var(--color-text-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
 }
 
 .bit-indicator {
-    font-size: 0.625rem;
+    font-size: 0.6rem;
     font-weight: 700;
     text-transform: uppercase;
-    padding: 2px 6px;
+    padding: 1px 6px;
     border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    letter-spacing: 0.05em;
 }
 
 .bit-active .bit-indicator {
-    background: rgba(34, 197, 94, 0.2);
+    background: rgba(46, 204, 64, 0.15);
     color: var(--color-success);
+    border: 1px solid rgba(46, 204, 64, 0.3);
 }
 
 .bit-inactive .bit-indicator {
-    background: rgba(100, 116, 139, 0.2);
+    background: rgba(92, 99, 112, 0.15);
     color: var(--color-text-muted);
+    border: 1px solid rgba(92, 99, 112, 0.3);
 }
 
 .bit-details {
@@ -413,23 +494,27 @@ body {
 }
 
 .bit-label {
-    font-size: 0.625rem;
+    font-size: 0.6rem;
     color: var(--color-text-muted);
     font-family: var(--font-mono);
 }
 
 .bit-computed {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-family: var(--font-mono);
     font-weight: 600;
     color: var(--color-text-secondary);
 }
 
-/* ========== Controls ========== */
+/* ============================================================
+   CONTROLS - Industrial switches and inputs
+   ============================================================ */
 .control-item {
     padding: var(--spacing-md);
-    background: var(--color-bg-tertiary);
-    border-radius: var(--radius-md);
+    background: var(--color-bg-inset);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-inset);
 }
 
 .toggle-label {
@@ -438,12 +523,13 @@ body {
     align-items: center;
     cursor: pointer;
     font-weight: 500;
+    font-size: 0.85rem;
 }
 
 .toggle-switch {
     position: relative;
-    width: 52px;
-    height: 28px;
+    width: 44px;
+    height: 22px;
 }
 
 .toggle-switch input {
@@ -460,36 +546,41 @@ body {
     right: 0;
     bottom: 0;
     background: var(--color-bg-primary);
-    border-radius: 28px;
+    border: 1px solid var(--color-border-light);
+    border-radius: 2px;
     transition: var(--transition-fast);
 }
 
 .toggle-slider::before {
     position: absolute;
     content: "";
-    height: 20px;
-    width: 20px;
-    left: 4px;
-    bottom: 4px;
-    background: var(--color-text-secondary);
-    border-radius: 50%;
+    height: 16px;
+    width: 16px;
+    left: 2px;
+    bottom: 2px;
+    background: var(--color-text-muted);
+    border-radius: 1px;
     transition: var(--transition-fast);
 }
 
 .toggle-switch input:checked + .toggle-slider {
-    background: var(--color-accent);
+    background: rgba(46, 204, 64, 0.15);
+    border-color: var(--color-success);
 }
 
 .toggle-switch input:checked + .toggle-slider::before {
-    transform: translateX(24px);
-    background: white;
+    transform: translateX(22px);
+    background: var(--color-success);
 }
 
 .input-control label {
     display: block;
-    font-size: 0.875rem;
+    font-size: 0.78rem;
     color: var(--color-text-secondary);
     margin-bottom: var(--spacing-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
 }
 
 .input-group {
@@ -502,80 +593,104 @@ body {
     padding: var(--spacing-sm) var(--spacing-md);
     background: var(--color-bg-primary);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    color: var(--color-text-primary);
+    border-radius: var(--radius-sm);
+    color: var(--color-data-cyan);
     font-family: var(--font-mono);
-    font-size: 1rem;
+    font-size: 0.92rem;
+    box-shadow: var(--shadow-inset);
 }
 
 .input-group input:focus {
     outline: none;
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    box-shadow: var(--shadow-inset), 0 0 0 1px var(--color-accent);
 }
 
 .input-group button {
-    padding: var(--spacing-sm) var(--spacing-md);
-    background: var(--color-accent);
-    border: none;
-    border-radius: var(--radius-md);
-    color: white;
-    font-weight: 500;
+    padding: var(--spacing-sm) var(--spacing-lg);
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    font-size: 0.78rem;
     cursor: pointer;
     transition: background var(--transition-fast);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    box-shadow: var(--shadow-raised);
 }
 
 .input-group button:hover {
-    background: var(--color-accent-hover);
+    background: var(--color-border-light);
 }
 
-/* ========== Sparkline ========== */
+.input-group button:active {
+    box-shadow: var(--shadow-inset);
+    transform: translateY(1px);
+}
+
+/* ============================================================
+   SPARKLINE
+   ============================================================ */
 .sparkline-path {
     fill: none;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    stroke-width: 1.5;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
 }
 
-/* ========== Data Table ========== */
+/* ============================================================
+   DATA TABLE - Industrial grid
+   ============================================================ */
 .values-table-card {
     margin-top: var(--spacing-lg);
 }
 
 .filter-controls select {
     padding: var(--spacing-sm) var(--spacing-md);
-    background: var(--color-bg-tertiary);
+    background: var(--color-bg-inset);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     color: var(--color-text-primary);
-    font-size: 0.875rem;
+    font-size: 0.78rem;
+    font-family: var(--font-mono);
+    box-shadow: var(--shadow-inset);
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .table-container {
     overflow-x: auto;
     margin-top: var(--spacing-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
 }
 
 .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.875rem;
+    font-size: 0.8rem;
 }
 
 .data-table th,
 .data-table td {
-    padding: var(--spacing-md);
+    padding: var(--spacing-sm) var(--spacing-md);
     text-align: left;
     border-bottom: 1px solid var(--color-border);
 }
 
 .data-table th {
     background: var(--color-bg-tertiary);
-    font-weight: 600;
-    color: var(--color-text-secondary);
+    font-weight: 700;
+    color: var(--color-text-label);
     text-transform: uppercase;
-    font-size: 0.75rem;
-    letter-spacing: 0.05em;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    border-bottom: 2px solid var(--color-border);
+    position: sticky;
+    top: 0;
 }
 
 .data-table tbody tr {
@@ -583,21 +698,30 @@ body {
 }
 
 .data-table tbody tr:hover {
-    background: var(--color-bg-tertiary);
+    background: rgba(38, 198, 218, 0.04);
+}
+
+.data-table tbody tr:nth-child(even) {
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.data-table tbody tr:nth-child(even):hover {
+    background: rgba(38, 198, 218, 0.04);
 }
 
 .data-table .value-cell {
     font-family: var(--font-mono);
     font-weight: 600;
+    color: var(--color-data-cyan);
 }
 
-/* Decomposed sub-rows in table */
+/* Decomposed sub-rows */
 .decomposed-row {
-    background: rgba(59, 130, 246, 0.03);
+    background: rgba(0, 0, 0, 0.15);
 }
 
 .decomposed-row td {
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     color: var(--color-text-secondary);
 }
 
@@ -605,30 +729,39 @@ body {
     padding-left: var(--spacing-xl);
 }
 
-/* Status Badges */
+/* ============================================================
+   STATUS BADGES - Indicator labels
+   ============================================================ */
 .status-badge {
     display: inline-flex;
     align-items: center;
     gap: var(--spacing-xs);
-    padding: var(--spacing-xs) var(--spacing-sm);
+    padding: 1px var(--spacing-sm);
     border-radius: var(--radius-sm);
-    font-size: 0.75rem;
-    font-weight: 500;
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: 1px solid transparent;
 }
 
 .status-badge.ok {
-    background: rgba(34, 197, 94, 0.2);
+    background: rgba(46, 204, 64, 0.1);
     color: var(--color-success);
+    border-color: rgba(46, 204, 64, 0.25);
 }
 
 .status-badge.error {
-    background: rgba(239, 68, 68, 0.2);
+    background: rgba(214, 48, 49, 0.1);
     color: var(--color-danger);
+    border-color: rgba(214, 48, 49, 0.25);
 }
 
 .status-badge.stale {
-    background: rgba(245, 158, 11, 0.2);
+    background: rgba(230, 168, 23, 0.1);
     color: var(--color-warning);
+    border-color: rgba(230, 168, 23, 0.25);
 }
 
 /* Badge */
@@ -636,15 +769,27 @@ body {
     padding: var(--spacing-xs) var(--spacing-sm);
     background: var(--color-accent);
     border-radius: var(--radius-sm);
-    font-size: 0.75rem;
-    font-weight: 500;
+    font-size: 0.68rem;
+    font-weight: 600;
 }
 
-/* ========== Footer ========== */
+/* ============================================================
+   FOOTER
+   ============================================================ */
 .footer {
     background: var(--color-bg-secondary);
-    border-top: 1px solid var(--color-border);
+    border-top: 2px solid var(--color-border);
     padding: var(--spacing-md) var(--spacing-xl);
+}
+
+.footer::before {
+    content: '';
+    display: block;
+    height: 1px;
+    background: rgba(255,255,255,0.03);
+    margin-bottom: 0;
+    position: relative;
+    top: calc(-1 * var(--spacing-md));
 }
 
 .footer-content {
@@ -653,10 +798,15 @@ body {
     display: flex;
     justify-content: space-between;
     color: var(--color-text-muted);
-    font-size: 0.875rem;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
-/* ========== Toast Notifications ========== */
+/* ============================================================
+   TOAST NOTIFICATIONS
+   ============================================================ */
 .toast-container {
     position: fixed;
     bottom: var(--spacing-xl);
@@ -671,19 +821,21 @@ body {
     padding: var(--spacing-md) var(--spacing-lg);
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-lg);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
     display: flex;
     align-items: center;
     gap: var(--spacing-md);
-    animation: slideIn 0.3s ease;
-    max-width: 400px;
+    animation: slideIn 0.2s ease;
+    max-width: 380px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
 }
 
-.toast.success { border-left: 4px solid var(--color-success); }
-.toast.error { border-left: 4px solid var(--color-danger); }
-.toast.warning { border-left: 4px solid var(--color-warning); }
-.toast.info { border-left: 4px solid var(--color-info); }
+.toast.success { border-left: 3px solid var(--color-success); }
+.toast.error   { border-left: 3px solid var(--color-danger); }
+.toast.warning { border-left: 3px solid var(--color-warning); }
+.toast.info    { border-left: 3px solid var(--color-info); }
 
 @keyframes slideIn {
     from {
@@ -696,17 +848,19 @@ body {
     }
 }
 
-/* Value update animation */
+/* Value update flash */
 .value-updated {
-    animation: valueFlash 0.5s ease;
+    animation: valueFlash 0.4s ease;
 }
 
 @keyframes valueFlash {
-    0% { background: rgba(59, 130, 246, 0.3); }
+    0%   { background: rgba(38, 198, 218, 0.15); }
     100% { background: transparent; }
 }
 
-/* ========== Responsive Design ========== */
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
 @media (max-width: 1024px) {
     .category-columns {
         grid-template-columns: repeat(2, 1fr);
@@ -733,7 +887,7 @@ body {
 
     .tab-button {
         padding: var(--spacing-sm) var(--spacing-md);
-        font-size: 0.8rem;
+        font-size: 0.72rem;
     }
 
     .bit-grid {
@@ -750,25 +904,33 @@ body {
 @media (max-width: 480px) {
     .tab-button {
         padding: var(--spacing-sm);
-        font-size: 0.75rem;
+        font-size: 0.68rem;
     }
 }
 
-/* ========== Scrollbar Styling ========== */
+/* ============================================================
+   SCROLLBAR - thin, minimal
+   ============================================================ */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-    background: var(--color-bg-secondary);
+    background: var(--color-bg-primary);
 }
 
 ::-webkit-scrollbar-thumb {
     background: var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: 0;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-text-muted);
+    background: var(--color-border-light);
+}
+
+/* Firefox */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) var(--color-bg-primary);
 }
