@@ -140,6 +140,7 @@ class NodeData:
     """Represents all data for a single CANopen node."""
     node_id: int
     name: str
+    device_category: str = ""
     sdo_timeout: float = 1.0
     values: Dict[str, SDOValue] = field(default_factory=dict)
     is_connected: bool = False
@@ -150,6 +151,7 @@ class NodeData:
         return {
             "node_id": self.node_id,
             "name": self.name,
+            "device_category": self.device_category,
             "is_connected": self.is_connected,
             "last_communication": self.last_communication.isoformat() if self.last_communication else None,
             "values": {k: v.to_dict() for k, v in self.values.items()}
@@ -270,10 +272,13 @@ class DataStore:
         if enabled:
             self._logger = DataLogger(file_path, format, buffer_size, flush_interval)
 
-    def add_node(self, node_id: int, name: str, sdo_timeout: float = 1.0) -> NodeData:
+    def add_node(self, node_id: int, name: str, device_category: str = "",
+                 sdo_timeout: float = 1.0) -> NodeData:
         """Add a new node to the data store."""
         with self._lock:
-            node = NodeData(node_id=node_id, name=name, sdo_timeout=sdo_timeout)
+            node = NodeData(node_id=node_id, name=name,
+                           device_category=device_category,
+                           sdo_timeout=sdo_timeout)
             self._nodes[node_id] = node
             return node
 

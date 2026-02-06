@@ -198,6 +198,88 @@ body {
 }
 
 /* ============================================================
+   DEVICE BANNER - Node identity and category
+   ============================================================ */
+.device-banner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+}
+
+.device-card {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    padding: var(--spacing-md) var(--spacing-lg);
+    box-shadow: var(--shadow-panel);
+}
+
+.device-card-left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+}
+
+.device-category-label {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.device-node-name {
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    color: var(--color-text-secondary);
+    letter-spacing: 0.03em;
+}
+
+.device-card-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--spacing-xs);
+}
+
+.device-node-id {
+    font-size: 0.7rem;
+    font-family: var(--font-mono);
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.device-status {
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 1px var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+}
+
+.device-status.device-online {
+    background: rgba(46, 204, 64, 0.1);
+    color: var(--color-success);
+    border-color: rgba(46, 204, 64, 0.25);
+}
+
+.device-status.device-pending {
+    background: rgba(230, 168, 23, 0.1);
+    color: var(--color-warning);
+    border-color: rgba(230, 168, 23, 0.25);
+}
+
+/* ============================================================
    TAB NAVIGATION - Industrial selector bar
    ============================================================ */
 .tab-navigation {

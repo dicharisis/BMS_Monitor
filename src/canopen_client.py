@@ -102,6 +102,8 @@ class CANopenSDOClient(threading.Thread):
         self._config: Dict = {}
         self._write_queue: List[tuple] = []  # (node_id, name, value)
         self._write_lock = threading.Lock()
+        self._min_sdo_interval: float = 0.015  # 15 ms default
+        self._last_sdo_time: float = 0.0  # timestamp of last SDO transaction
 
         # Simulation state
         self._sim_values: Dict[str, Any] = {}
@@ -137,6 +139,10 @@ class CANopenSDOClient(threading.Thread):
 
     def _setup_data_store(self):
         """Set up the data store with configured SDO values."""
+        # Load minimum SDO interval from config (default 15 ms)
+        self._min_sdo_interval = self._config.get('min_sdo_interval', 0.015)
+        logger.info(f"Minimum SDO interval: {self._min_sdo_interval * 1000:.1f} ms")
+
         # Configure logging
         log_config = self._config.get('logging', {})
         self.store.configure_logging(
@@ -151,10 +157,11 @@ class CANopenSDOClient(threading.Thread):
         for node_config in self._config.get('nodes', []):
             node_id = node_config['node_id']
             node_name = node_config.get('name', f'Node_{node_id}')
+            device_category = node_config.get('device_category', '')
             sdo_timeout = node_config.get('sdo_timeout', 1.0)
 
             # Add node to data store
-            self.store.add_node(node_id, node_name, sdo_timeout)
+            self.store.add_node(node_id, node_name, device_category, sdo_timeout)
 
             # Add SDO values
             for sdo_config in node_config.get('sdo_operations', []):
@@ -349,6 +356,13 @@ class CANopenSDOClient(threading.Thread):
         logger.debug(f"Simulated write: {key} = {value}")
         return None
 
+    def _wait_sdo_interval(self):
+        """Wait until at least min_sdo_interval has elapsed since last SDO."""
+        elapsed = time.time() - self._last_sdo_time
+        remaining = self._min_sdo_interval - elapsed
+        if remaining > 0:
+            time.sleep(remaining)
+
     def queue_write(self, node_id: int, name: str, value: Any):
         """Queue a write operation to be executed in the CANopen thread."""
         with self._write_lock:
@@ -365,7 +379,9 @@ class CANopenSDOClient(threading.Thread):
             for task in self._tasks:
                 if task.node_id == node_id and task.name == name:
                     if task.operation == 'write':
+                        self._wait_sdo_interval()
                         error = self._sdo_write(task, value)
+                        self._last_sdo_time = time.time()
                         self.store.update_value(node_id, name, value, error=error)
                         if error:
                             logger.error(f"Write failed for {name}: {error}")
@@ -398,8 +414,11 @@ class CANopenSDOClient(threading.Thread):
                 for task in self._tasks:
                     if current_time >= task.next_poll:
                         if task.operation == 'read':
+                            # Enforce minimum interval between SDO requests
+                            self._wait_sdo_interval()
                             # Perform read
                             value, raw_data, error = self._sdo_read(task)
+                            self._last_sdo_time = time.time()
                             self.store.update_value(
                                 task.node_id, task.name, value,
                                 raw_value=raw_data, error=error
