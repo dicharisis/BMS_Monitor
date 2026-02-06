@@ -408,7 +408,7 @@ class BMSMonitor {
         requestAnimationFrame(() => {
             for (const [name, points] of Object.entries(this.sparklineData)) {
                 if (points.length > 1) {
-                    this.drawSparkline(`spark-${name}`, points, '#8b5cf6');
+                    this.drawSparkline(`spark-${name}`, points, '#26c6da');
                 }
             }
         });
