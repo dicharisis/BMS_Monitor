@@ -25,6 +25,7 @@ nodes:
         description: "Device Type"
         poll_interval: 5.0  # Poll every 5 seconds
         log_enabled: true
+        category: "Device Info"
 
       - name: "error_register"
         index: 0x1001
@@ -35,6 +36,7 @@ nodes:
         description: "Error Register"
         poll_interval: 1.0
         log_enabled: true
+        category: "Device Info"
 
       - name: "manufacturer_device_name"
         index: 0x1008
@@ -45,6 +47,7 @@ nodes:
         description: "Manufacturer Device Name"
         poll_interval: 60.0
         log_enabled: false
+        category: "Device Info"
 
       - name: "hardware_version"
         index: 0x1009
@@ -55,6 +58,7 @@ nodes:
         description: "Hardware Version"
         poll_interval: 60.0
         log_enabled: false
+        category: "Device Info"
 
       - name: "software_version"
         index: 0x100A
@@ -65,6 +69,7 @@ nodes:
         description: "Software Version"
         poll_interval: 60.0
         log_enabled: false
+        category: "Device Info"
 
       # BMS Specific Parameters
       - name: "battery_voltage"
@@ -79,6 +84,7 @@ nodes:
         unit: "V"
         min_value: 0
         max_value: 100
+        category: "Battery Status"
 
       - name: "battery_current"
         index: 0x2000
@@ -92,6 +98,7 @@ nodes:
         unit: "A"
         min_value: -200
         max_value: 200
+        category: "Battery Status"
 
       - name: "state_of_charge"
         index: 0x2000
@@ -105,6 +112,7 @@ nodes:
         unit: "%"
         min_value: 0
         max_value: 100
+        category: "Battery Status"
 
       - name: "state_of_health"
         index: 0x2000
@@ -118,6 +126,7 @@ nodes:
         unit: "%"
         min_value: 0
         max_value: 100
+        category: "Battery Status"
 
       - name: "cell_temperature_1"
         index: 0x2001
@@ -132,6 +141,7 @@ nodes:
         scale: 0.1
         min_value: -40
         max_value: 85
+        category: "Cell Monitoring"
 
       - name: "cell_temperature_2"
         index: 0x2001
@@ -146,6 +156,7 @@ nodes:
         scale: 0.1
         min_value: -40
         max_value: 85
+        category: "Cell Monitoring"
 
       - name: "cell_voltage_1"
         index: 0x2002
@@ -159,6 +170,7 @@ nodes:
         unit: "mV"
         min_value: 2500
         max_value: 4200
+        category: "Cell Monitoring"
 
       - name: "cell_voltage_2"
         index: 0x2002
@@ -172,6 +184,7 @@ nodes:
         unit: "mV"
         min_value: 2500
         max_value: 4200
+        category: "Cell Monitoring"
 
       - name: "cell_voltage_3"
         index: 0x2002
@@ -185,6 +198,7 @@ nodes:
         unit: "mV"
         min_value: 2500
         max_value: 4200
+        category: "Cell Monitoring"
 
       - name: "cell_voltage_4"
         index: 0x2002
@@ -198,6 +212,117 @@ nodes:
         unit: "mV"
         min_value: 2500
         max_value: 4200
+        category: "Cell Monitoring"
+
+      # Status Register with bit decomposition
+      - name: "bms_status"
+        index: 0x2003
+        subindex: 0x01
+        operation: read
+        data_type: uint16
+        size: 2
+        description: "BMS Status Register"
+        poll_interval: 1.0
+        log_enabled: true
+        category: "Diagnostics"
+        data_decompose:
+          - bit: 0
+            name: "charging_active"
+            description: "Charging Active"
+            values:
+              0: 0       # value when bit is 0
+              1: 1       # value when bit is 1
+            factor: 1.0
+          - bit: 1
+            name: "discharging_active"
+            description: "Discharging Active"
+            values:
+              0: 0
+              1: 1
+            factor: 1.0
+          - bit: 2
+            name: "cell_balancing"
+            description: "Cell Balancing"
+            values:
+              0: 0
+              1: 1
+            factor: 1.0
+          - bit: 3
+            name: "thermal_protection"
+            description: "Thermal Protection"
+            values:
+              0: 0
+              1: 50
+            factor: 2.0   # logged value = 50 * 2.0 = 100 when active
+          - bit: 4
+            name: "overcurrent_fault"
+            description: "Overcurrent Fault"
+            values:
+              0: 0
+              1: 10
+            factor: 5.0   # logged value = 10 * 5.0 = 50 when fault
+          - bit: 5
+            name: "overvoltage_fault"
+            description: "Overvoltage Fault"
+            values:
+              0: 0
+              1: 10
+            factor: 5.0
+          - bit: 6
+            name: "undervoltage_fault"
+            description: "Undervoltage Fault"
+            values:
+              0: 0
+              1: 10
+            factor: 5.0
+          - bit: 7
+            name: "communication_ok"
+            description: "Communication OK"
+            values:
+              0: 0
+              1: 100
+            factor: 1.0
+
+      # Fault register with bit decomposition
+      - name: "fault_register"
+        index: 0x2003
+        subindex: 0x02
+        operation: read
+        data_type: uint8
+        size: 1
+        description: "Fault Register"
+        poll_interval: 1.0
+        log_enabled: true
+        category: "Diagnostics"
+        data_decompose:
+          - bit: 0
+            name: "short_circuit"
+            description: "Short Circuit Detected"
+            values:
+              0: 0
+              1: 1
+            factor: 1.0
+          - bit: 1
+            name: "overtemp_shutdown"
+            description: "Over-Temperature Shutdown"
+            values:
+              0: 0
+              1: 1
+            factor: 1.0
+          - bit: 2
+            name: "precharge_fail"
+            description: "Pre-charge Failure"
+            values:
+              0: 0
+              1: 1
+            factor: 1.0
+          - bit: 3
+            name: "contactor_fault"
+            description: "Contactor Fault"
+            values:
+              0: 0
+              1: 1
+            factor: 1.0
 
       # Write Operations
       - name: "charge_enable"
@@ -209,6 +334,7 @@ nodes:
         description: "Charge Enable (0=Off, 1=On)"
         default_value: 0
         log_enabled: true
+        category: "Controls"
 
       - name: "discharge_enable"
         index: 0x2100
@@ -219,6 +345,7 @@ nodes:
         description: "Discharge Enable (0=Off, 1=On)"
         default_value: 0
         log_enabled: true
+        category: "Controls"
 
       - name: "max_charge_current"
         index: 0x2101
@@ -232,6 +359,7 @@ nodes:
         unit: "A"
         min_value: 0
         max_value: 100
+        category: "Controls"
 
       - name: "max_discharge_current"
         index: 0x2101
@@ -245,6 +373,7 @@ nodes:
         unit: "A"
         min_value: 0
         max_value: 200
+        category: "Controls"
 
 # Logging Configuration
 logging:

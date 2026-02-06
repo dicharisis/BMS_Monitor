@@ -30,156 +30,47 @@
 
         <!-- Main Content -->
         <main class="main-content">
-            <!-- System Overview Cards -->
-            <section class="overview-section">
-                <div class="card overview-card" id="voltageCard">
-                    <div class="card-header">
-                        <span class="card-icon">⚡</span>
-                        <h3>Pack Voltage</h3>
-                    </div>
-                    <div class="card-value">
-                        <span class="value" id="batteryVoltage">--</span>
-                        <span class="unit">V</span>
-                    </div>
-                    <div class="card-sparkline" id="voltageSparkline"></div>
-                </div>
+            <!-- Tab Navigation -->
+            <nav class="tab-navigation" id="tabNavigation">
+                <!-- Tabs are dynamically populated from config -->
+            </nav>
 
-                <div class="card overview-card" id="currentCard">
-                    <div class="card-header">
-                        <span class="card-icon">🔌</span>
-                        <h3>Current</h3>
-                    </div>
-                    <div class="card-value">
-                        <span class="value" id="batteryCurrent">--</span>
-                        <span class="unit">A</span>
-                    </div>
-                    <div class="card-sparkline" id="currentSparkline"></div>
-                </div>
+            <!-- Tab Content Container -->
+            <div class="tab-content-container" id="tabContentContainer">
+                <!-- Tab panes are dynamically populated -->
+            </div>
 
-                <div class="card overview-card" id="socCard">
-                    <div class="card-header">
-                        <span class="card-icon">🔋</span>
-                        <h3>State of Charge</h3>
-                    </div>
-                    <div class="card-value">
-                        <span class="value" id="stateOfCharge">--</span>
-                        <span class="unit">%</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill" id="socProgress"></div>
+            <!-- All Values Table (always visible below tabs) -->
+            <section class="card values-table-card">
+                <div class="card-header">
+                    <h3>All Values</h3>
+                    <div class="filter-controls">
+                        <select id="valueFilter" onchange="filterValues()">
+                            <option value="all">All</option>
+                            <option value="read">Read Only</option>
+                            <option value="write">Writable</option>
+                        </select>
                     </div>
                 </div>
-
-                <div class="card overview-card" id="sohCard">
-                    <div class="card-header">
-                        <span class="card-icon">💚</span>
-                        <h3>State of Health</h3>
-                    </div>
-                    <div class="card-value">
-                        <span class="value" id="stateOfHealth">--</span>
-                        <span class="unit">%</span>
-                    </div>
-                    <div class="progress-bar">
-                        <div class="progress-fill soh" id="sohProgress"></div>
-                    </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Value</th>
+                                <th>Unit</th>
+                                <th>Category</th>
+                                <th>Description</th>
+                                <th>Last Update</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="valuesTableBody">
+                            <!-- Dynamically populated -->
+                        </tbody>
+                    </table>
                 </div>
             </section>
-
-            <!-- Detailed Sections -->
-            <div class="dashboard-grid">
-                <!-- Cell Voltages -->
-                <section class="card cell-voltages-card">
-                    <div class="card-header">
-                        <h3>Cell Voltages</h3>
-                        <span class="badge" id="cellCount">4 Cells</span>
-                    </div>
-                    <div class="cell-grid" id="cellVoltages">
-                        <!-- Dynamically populated -->
-                    </div>
-                </section>
-
-                <!-- Temperatures -->
-                <section class="card temperatures-card">
-                    <div class="card-header">
-                        <h3>Temperatures</h3>
-                    </div>
-                    <div class="temp-grid" id="temperatures">
-                        <!-- Dynamically populated -->
-                    </div>
-                </section>
-
-                <!-- Controls -->
-                <section class="card controls-card">
-                    <div class="card-header">
-                        <h3>Controls</h3>
-                    </div>
-                    <div class="controls-grid" id="controls">
-                        <div class="control-item">
-                            <label class="toggle-label">
-                                <span>Charge Enable</span>
-                                <div class="toggle-switch">
-                                    <input type="checkbox" id="chargeEnable" onchange="handleToggle('charge_enable', this.checked)">
-                                    <span class="toggle-slider"></span>
-                                </div>
-                            </label>
-                        </div>
-                        <div class="control-item">
-                            <label class="toggle-label">
-                                <span>Discharge Enable</span>
-                                <div class="toggle-switch">
-                                    <input type="checkbox" id="dischargeEnable" onchange="handleToggle('discharge_enable', this.checked)">
-                                    <span class="toggle-slider"></span>
-                                </div>
-                            </label>
-                        </div>
-                        <div class="control-item input-control">
-                            <label>Max Charge Current (A)</label>
-                            <div class="input-group">
-                                <input type="number" id="maxChargeCurrent" min="0" max="100" step="0.1" value="50">
-                                <button onclick="handleSetValue('max_charge_current', document.getElementById('maxChargeCurrent').value)">Set</button>
-                            </div>
-                        </div>
-                        <div class="control-item input-control">
-                            <label>Max Discharge Current (A)</label>
-                            <div class="input-group">
-                                <input type="number" id="maxDischargeCurrent" min="0" max="200" step="0.1" value="100">
-                                <button onclick="handleSetValue('max_discharge_current', document.getElementById('maxDischargeCurrent').value)">Set</button>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- All Values Table -->
-                <section class="card values-table-card">
-                    <div class="card-header">
-                        <h3>All Values</h3>
-                        <div class="filter-controls">
-                            <select id="valueFilter" onchange="filterValues()">
-                                <option value="all">All</option>
-                                <option value="read">Read Only</option>
-                                <option value="write">Writable</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="table-container">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Value</th>
-                                    <th>Unit</th>
-                                    <th>Description</th>
-                                    <th>Last Update</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody id="valuesTableBody">
-                                <!-- Dynamically populated -->
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
         </main>
 
         <!-- Footer -->

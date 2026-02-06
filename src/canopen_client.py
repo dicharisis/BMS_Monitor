@@ -20,7 +20,7 @@ except ImportError:
     CANOPEN_AVAILABLE = False
     canopen = None
 
-from .data_store import DataStore, SDOValue, data_store
+from .data_store import DataStore, SDOValue, BitDefinition, data_store
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +117,24 @@ class CANopenSDOClient(threading.Thread):
             logger.error(f"Failed to load configuration: {e}")
             return False
 
+    @staticmethod
+    def _parse_data_decompose(decompose_config: List[Dict]) -> List[BitDefinition]:
+        """Parse data_decompose configuration into BitDefinition objects."""
+        bit_defs = []
+        for item in decompose_config:
+            values_raw = item.get('values', {})
+            # Ensure keys are integers (YAML may parse them as int already)
+            values = {int(k): v for k, v in values_raw.items()}
+            bit_def = BitDefinition(
+                bit=item['bit'],
+                name=item['name'],
+                description=item.get('description', ''),
+                values=values,
+                factor=item.get('factor', 1.0),
+            )
+            bit_defs.append(bit_def)
+        return bit_defs
+
     def _setup_data_store(self):
         """Set up the data store with configured SDO values."""
         # Configure logging
@@ -140,6 +158,13 @@ class CANopenSDOClient(threading.Thread):
 
             # Add SDO values
             for sdo_config in node_config.get('sdo_operations', []):
+                # Parse data_decompose if present
+                decompose_defs = []
+                if 'data_decompose' in sdo_config:
+                    decompose_defs = self._parse_data_decompose(
+                        sdo_config['data_decompose']
+                    )
+
                 sdo_value = SDOValue(
                     name=sdo_config['name'],
                     index=sdo_config['index'],
@@ -154,6 +179,8 @@ class CANopenSDOClient(threading.Thread):
                     operation=sdo_config.get('operation', 'read'),
                     poll_interval=sdo_config.get('poll_interval', 1.0),
                     log_enabled=sdo_config.get('log_enabled', False),
+                    category=sdo_config.get('category', ''),
+                    data_decompose=decompose_defs,
                 )
 
                 # Set default value for write operations
@@ -291,6 +318,19 @@ class CANopenSDOClient(threading.Thread):
             value = 0x00020192
         elif 'enable' in task.name.lower():
             value = self._sim_values.get(key, 0)
+        elif 'status' in task.name.lower() or 'fault' in task.name.lower():
+            # Simulate a status register with some bits set
+            value = self._sim_values.get(key, None)
+            if value is None:
+                # Random initial status: charging active + communication ok
+                value = random.choice([0b10000001, 0b10000011, 0b10000101, 0b00000000])
+                self._sim_values[key] = value
+            else:
+                # Occasionally toggle a bit
+                if random.random() < 0.05:
+                    bit_to_toggle = random.randint(0, 7)
+                    value = value ^ (1 << bit_to_toggle)
+                    self._sim_values[key] = value
         else:
             # Use stored or default value
             value = self._sim_values.get(key, 0)

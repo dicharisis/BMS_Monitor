@@ -1,6 +1,6 @@
 /**
  * BMS Monitor - Frontend Application
- * Modern JavaScript with ES6+ features, WebSocket for real-time updates
+ * Tab-based category layout with data decomposition support
  */
 
 class BMSMonitor {
@@ -10,11 +10,11 @@ class BMSMonitor {
         this.maxReconnectAttempts = 10;
         this.reconnectDelay = 1000;
         this.data = {};
-        this.nodeId = 1; // Default node ID
-        this.sparklineData = {
-            voltage: [],
-            current: []
-        };
+        this.nodeId = 1;
+        this.categories = [];
+        this.tabs = [];
+        this.activeTabIndex = 0;
+        this.sparklineData = {};
         this.maxSparklinePoints = 50;
 
         this.init();
@@ -94,6 +94,16 @@ class BMSMonitor {
     handleMessage(message) {
         switch (message.type) {
             case 'initial':
+                // Store categories and tabs from initial message
+                if (message.categories) {
+                    this.categories = message.categories;
+                }
+                if (message.tabs) {
+                    this.tabs = message.tabs;
+                }
+                this.buildTabUI();
+                this.handleFullUpdate(message.data);
+                break;
             case 'full_update':
                 this.handleFullUpdate(message.data);
                 break;
@@ -108,41 +118,102 @@ class BMSMonitor {
                 break;
         }
 
-        // Update timestamp
         document.getElementById('lastUpdate').textContent =
             `Last update: ${new Date().toLocaleTimeString()}`;
+    }
+
+    // Build the tab navigation and content panes from categories
+    buildTabUI() {
+        const navEl = document.getElementById('tabNavigation');
+        const contentEl = document.getElementById('tabContentContainer');
+
+        if (!this.tabs.length) return;
+
+        // Build tab buttons
+        navEl.innerHTML = this.tabs.map((tab, i) => `
+            <button class="tab-button ${i === 0 ? 'active' : ''}"
+                    data-tab-index="${i}"
+                    onclick="bmsMonitor.switchTab(${i})">
+                ${tab.tab_label}
+            </button>
+        `).join('');
+
+        // Build tab panes - each tab has 3 category columns
+        contentEl.innerHTML = this.tabs.map((tab, i) => `
+            <div class="tab-pane ${i === 0 ? 'active' : ''}" data-tab-index="${i}">
+                <div class="category-columns">
+                    ${tab.categories.map(cat => `
+                        <section class="category-section card" data-category="${this.escapeHtml(cat)}">
+                            <div class="card-header">
+                                <h3>${this.escapeHtml(cat)}</h3>
+                            </div>
+                            <div class="category-content" id="cat-${this.slugify(cat)}">
+                                <!-- Dynamically populated -->
+                            </div>
+                        </section>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    switchTab(index) {
+        this.activeTabIndex = index;
+
+        // Update button states
+        document.querySelectorAll('.tab-button').forEach(btn => {
+            btn.classList.toggle('active', parseInt(btn.dataset.tabIndex) === index);
+        });
+
+        // Update pane visibility
+        document.querySelectorAll('.tab-pane').forEach(pane => {
+            pane.classList.toggle('active', parseInt(pane.dataset.tabIndex) === index);
+        });
     }
 
     handleFullUpdate(data) {
         this.data = data;
 
-        // Find first node
         const nodeIds = Object.keys(data);
         if (nodeIds.length > 0) {
             this.nodeId = parseInt(nodeIds[0]);
             const nodeData = data[this.nodeId];
 
             if (nodeData && nodeData.values) {
-                this.updateOverviewCards(nodeData.values);
-                this.updateCellVoltages(nodeData.values);
-                this.updateTemperatures(nodeData.values);
-                this.updateControls(nodeData.values);
+                this.updateAllCategories(nodeData.values);
                 this.updateValuesTable(nodeData.values);
             }
         }
     }
 
     handleValueUpdate(nodeId, name, valueData) {
-        // Update local data
         if (!this.data[nodeId]) {
             this.data[nodeId] = { values: {} };
         }
         this.data[nodeId].values[name] = valueData;
 
-        // Update specific UI element based on name
-        this.updateSingleValue(name, valueData);
+        // Update the category section that contains this value
+        const category = valueData.category || 'Uncategorized';
+        const containerId = `cat-${this.slugify(category)}`;
+        const container = document.getElementById(containerId);
+        if (container) {
+            // Collect all values for this category and re-render
+            const catValues = {};
+            const nodeData = this.data[this.nodeId];
+            if (nodeData && nodeData.values) {
+                for (const [n, v] of Object.entries(nodeData.values)) {
+                    if ((v.category || 'Uncategorized') === category) {
+                        catValues[n] = v;
+                    }
+                }
+            }
+            this.renderCategoryContent(containerId, category, catValues);
+        }
 
-        // Highlight updated row in table
+        // Update table row
+        this.updateTableRow(name, valueData);
+
+        // Highlight updated row
         const row = document.querySelector(`tr[data-name="${name}"]`);
         if (row) {
             row.classList.add('value-updated');
@@ -150,139 +221,200 @@ class BMSMonitor {
         }
     }
 
-    // UI Updates
-    updateOverviewCards(values) {
-        // Battery Voltage
-        if (values.battery_voltage) {
-            const voltage = values.battery_voltage.scaled_value ?? values.battery_voltage.value;
-            this.updateElement('batteryVoltage', this.formatValue(voltage, 1));
-            this.addSparklinePoint('voltage', voltage);
-            this.drawSparkline('voltageSparkline', this.sparklineData.voltage, '#8b5cf6');
+    // Render all categories with current data
+    updateAllCategories(values) {
+        // Group values by category
+        const byCategory = {};
+        for (const [name, data] of Object.entries(values)) {
+            const cat = data.category || 'Uncategorized';
+            if (!byCategory[cat]) byCategory[cat] = {};
+            byCategory[cat][name] = data;
         }
 
-        // Battery Current
-        if (values.battery_current) {
-            const current = values.battery_current.scaled_value ?? values.battery_current.value;
-            this.updateElement('batteryCurrent', this.formatValue(current, 1));
-            this.addSparklinePoint('current', current);
-            this.drawSparkline('currentSparkline', this.sparklineData.current, '#f59e0b');
-        }
-
-        // State of Charge
-        if (values.state_of_charge) {
-            const soc = values.state_of_charge.value;
-            this.updateElement('stateOfCharge', Math.round(soc));
-            document.getElementById('socProgress').style.width = `${soc}%`;
-        }
-
-        // State of Health
-        if (values.state_of_health) {
-            const soh = values.state_of_health.value;
-            this.updateElement('stateOfHealth', Math.round(soh));
-            document.getElementById('sohProgress').style.width = `${soh}%`;
+        // Render each category section
+        for (const cat of this.categories) {
+            const containerId = `cat-${this.slugify(cat)}`;
+            const catValues = byCategory[cat] || {};
+            this.renderCategoryContent(containerId, cat, catValues);
         }
     }
 
-    updateCellVoltages(values) {
-        const container = document.getElementById('cellVoltages');
-        const cellValues = Object.entries(values)
-            .filter(([name]) => name.startsWith('cell_voltage_'))
-            .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+    // Render content for a single category
+    renderCategoryContent(containerId, category, values) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
 
-        // Update cell count badge
-        document.getElementById('cellCount').textContent = `${cellValues.length} Cells`;
+        const entries = Object.entries(values);
+        if (entries.length === 0) {
+            container.innerHTML = '<div class="category-empty">No data</div>';
+            return;
+        }
 
-        container.innerHTML = cellValues.map(([name, data]) => {
-            const voltage = data.value ?? 0;
-            const cellNum = name.replace('cell_voltage_', '');
-            const percentage = this.calculateCellPercentage(voltage);
-            const status = this.getCellStatus(voltage);
+        let html = '';
 
+        for (const [name, data] of entries) {
+            // Check if this value has decomposed bits
+            if (data.decomposed && data.decomposed.length > 0) {
+                html += this.renderDecomposedValue(name, data);
+            } else if (data.operation === 'write') {
+                html += this.renderWriteControl(name, data);
+            } else {
+                html += this.renderReadValue(name, data);
+            }
+        }
+
+        container.innerHTML = html;
+
+        // Re-attach event listeners for controls
+        this.attachControlListeners(container);
+    }
+
+    // Render a standard read value
+    renderReadValue(name, data) {
+        const displayValue = data.scaled_value ?? data.value ?? '--';
+        const formattedValue = typeof displayValue === 'number'
+            ? this.formatValue(displayValue, 2) : displayValue;
+        const unit = data.unit || '';
+        const status = this.getValueStatus(data);
+
+        // Add sparkline data
+        if (typeof displayValue === 'number') {
+            if (!this.sparklineData[name]) this.sparklineData[name] = [];
+            this.sparklineData[name].push(displayValue);
+            if (this.sparklineData[name].length > this.maxSparklinePoints) {
+                this.sparklineData[name].shift();
+            }
+        }
+
+        return `
+            <div class="value-item" data-name="${name}">
+                <div class="value-item-header">
+                    <span class="value-item-name">${data.description || name}</span>
+                    <span class="status-badge ${status.class}">${status.text}</span>
+                </div>
+                <div class="value-item-body">
+                    <span class="value-item-number">${formattedValue}</span>
+                    <span class="value-item-unit">${unit}</span>
+                </div>
+                ${this.sparklineData[name] && this.sparklineData[name].length > 1
+                    ? `<div class="value-sparkline" id="spark-${name}"></div>`
+                    : ''}
+            </div>
+        `;
+    }
+
+    // Render a decomposed bit-field value
+    renderDecomposedValue(name, data) {
+        const rawValue = data.value ?? 0;
+        const binaryStr = (rawValue >>> 0).toString(2).padStart(8, '0');
+
+        let bitsHtml = data.decomposed.map(bit => {
+            const isActive = bit.bit_value === 1;
+            const statusClass = isActive ? 'bit-active' : 'bit-inactive';
             return `
-                <div class="cell-item ${status}">
-                    <div class="cell-name">Cell ${cellNum}</div>
-                    <div class="cell-value">${voltage} mV</div>
-                    <div class="cell-bar">
-                        <div class="cell-bar-fill" style="width: ${percentage}%"></div>
+                <div class="bit-item ${statusClass}">
+                    <div class="bit-header">
+                        <span class="bit-name">${bit.description || bit.name}</span>
+                        <span class="bit-indicator">${isActive ? 'ON' : 'OFF'}</span>
+                    </div>
+                    <div class="bit-details">
+                        <span class="bit-label">Bit ${bit.bit}</span>
+                        <span class="bit-computed">${bit.computed_value}</span>
                     </div>
                 </div>
             `;
         }).join('');
+
+        return `
+            <div class="decomposed-value" data-name="${name}">
+                <div class="decomposed-header">
+                    <span class="decomposed-title">${data.description || name}</span>
+                    <span class="decomposed-raw">0x${rawValue.toString(16).toUpperCase().padStart(4, '0')} (${binaryStr})</span>
+                </div>
+                <div class="bit-grid">
+                    ${bitsHtml}
+                </div>
+            </div>
+        `;
     }
 
-    calculateCellPercentage(voltage) {
-        const min = 2500;
-        const max = 4200;
-        return Math.max(0, Math.min(100, ((voltage - min) / (max - min)) * 100));
-    }
+    // Render a write control
+    renderWriteControl(name, data) {
+        const isToggle = name.includes('enable');
+        const currentValue = data.value ?? data.default_value ?? 0;
 
-    getCellStatus(voltage) {
-        if (voltage < 3000) return 'danger';
-        if (voltage < 3200) return 'warning';
-        return '';
-    }
-
-    updateTemperatures(values) {
-        const container = document.getElementById('temperatures');
-        const tempValues = Object.entries(values)
-            .filter(([name]) => name.startsWith('cell_temperature_'))
-            .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-
-        container.innerHTML = tempValues.map(([name, data]) => {
-            const rawTemp = data.value ?? 0;
-            const scale = data.scale ?? 0.1;
-            const temp = (rawTemp * scale).toFixed(1);
-            const tempNum = name.replace('cell_temperature_', '');
-            const status = this.getTempStatus(parseFloat(temp));
-
+        if (isToggle) {
+            const checked = currentValue === 1 ? 'checked' : '';
             return `
-                <div class="temp-item ${status}">
-                    <span class="temp-icon">${this.getTempIcon(parseFloat(temp))}</span>
-                    <div class="temp-info">
-                        <div class="temp-label">Sensor ${tempNum}</div>
-                        <div class="temp-value">${temp} °C</div>
+                <div class="control-item" data-name="${name}">
+                    <label class="toggle-label">
+                        <span>${data.description || name}</span>
+                        <div class="toggle-switch">
+                            <input type="checkbox" ${checked}
+                                   data-write-name="${name}"
+                                   data-write-type="toggle">
+                            <span class="toggle-slider"></span>
+                        </div>
+                    </label>
+                </div>
+            `;
+        } else {
+            const unit = data.unit || '';
+            const min = data.min_value ?? '';
+            const max = data.max_value ?? '';
+            return `
+                <div class="control-item input-control" data-name="${name}">
+                    <label>${data.description || name}${unit ? ` (${unit})` : ''}</label>
+                    <div class="input-group">
+                        <input type="number"
+                               value="${currentValue}"
+                               ${min !== '' ? `min="${min}"` : ''}
+                               ${max !== '' ? `max="${max}"` : ''}
+                               step="0.1"
+                               data-write-name="${name}"
+                               data-write-type="number">
+                        <button data-write-name="${name}" data-write-type="set-btn">Set</button>
                     </div>
                 </div>
             `;
-        }).join('');
-    }
-
-    getTempStatus(temp) {
-        if (temp > 45) return 'hot';
-        if (temp > 35) return 'warm';
-        if (temp < 10) return 'cold';
-        return '';
-    }
-
-    getTempIcon(temp) {
-        if (temp > 45) return '🔥';
-        if (temp > 35) return '🌡️';
-        if (temp < 10) return '❄️';
-        return '🌡️';
-    }
-
-    updateControls(values) {
-        // Charge Enable
-        if (values.charge_enable) {
-            document.getElementById('chargeEnable').checked = values.charge_enable.value === 1;
-        }
-
-        // Discharge Enable
-        if (values.discharge_enable) {
-            document.getElementById('dischargeEnable').checked = values.discharge_enable.value === 1;
-        }
-
-        // Max Charge Current
-        if (values.max_charge_current) {
-            document.getElementById('maxChargeCurrent').value = values.max_charge_current.value;
-        }
-
-        // Max Discharge Current
-        if (values.max_discharge_current) {
-            document.getElementById('maxDischargeCurrent').value = values.max_discharge_current.value;
         }
     }
 
+    // Attach event listeners to dynamically created controls
+    attachControlListeners(container) {
+        // Toggle switches
+        container.querySelectorAll('input[data-write-type="toggle"]').forEach(input => {
+            input.addEventListener('change', (e) => {
+                const name = e.target.dataset.writeName;
+                this.sendWriteCommand(name, e.target.checked ? 1 : 0);
+            });
+        });
+
+        // Set buttons
+        container.querySelectorAll('button[data-write-type="set-btn"]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const name = e.target.dataset.writeName;
+                const input = container.querySelector(`input[data-write-name="${name}"][data-write-type="number"]`);
+                if (input) {
+                    const numValue = parseFloat(input.value);
+                    if (!isNaN(numValue)) {
+                        this.sendWriteCommand(name, numValue);
+                    }
+                }
+            });
+        });
+
+        // Draw sparklines after DOM is updated
+        requestAnimationFrame(() => {
+            for (const [name, points] of Object.entries(this.sparklineData)) {
+                if (points.length > 1) {
+                    this.drawSparkline(`spark-${name}`, points, '#8b5cf6');
+                }
+            }
+        });
+    }
+
+    // Values Table
     updateValuesTable(values) {
         const tbody = document.getElementById('valuesTableBody');
         const filter = document.getElementById('valueFilter').value;
@@ -293,27 +425,64 @@ class BMSMonitor {
             return true;
         });
 
-        tbody.innerHTML = filteredValues.map(([name, data]) => {
+        let rows = [];
+        for (const [name, data] of filteredValues) {
             const displayValue = data.scaled_value ?? data.value ?? '--';
             const formattedValue = typeof displayValue === 'number'
-                ? this.formatValue(displayValue, 2)
-                : displayValue;
+                ? this.formatValue(displayValue, 2) : displayValue;
             const lastUpdate = data.last_update
-                ? new Date(data.last_update).toLocaleTimeString()
-                : '--';
+                ? new Date(data.last_update).toLocaleTimeString() : '--';
             const status = this.getValueStatus(data);
+            const category = data.category || '--';
 
-            return `
+            rows.push(`
                 <tr data-name="${name}">
                     <td><strong>${name}</strong></td>
                     <td class="value-cell">${formattedValue}</td>
                     <td>${data.unit || '--'}</td>
+                    <td>${this.escapeHtml(category)}</td>
                     <td>${data.description || '--'}</td>
                     <td>${lastUpdate}</td>
                     <td><span class="status-badge ${status.class}">${status.text}</span></td>
                 </tr>
-            `;
-        }).join('');
+            `);
+
+            // If decomposed, add sub-rows for each bit
+            if (data.decomposed) {
+                for (const bit of data.decomposed) {
+                    const bitActive = bit.bit_value === 1;
+                    rows.push(`
+                        <tr data-name="${name}.${bit.name}" class="decomposed-row">
+                            <td class="indent">${bit.name}</td>
+                            <td class="value-cell">${bitActive ? 'ON' : 'OFF'} (${bit.computed_value})</td>
+                            <td>--</td>
+                            <td>${this.escapeHtml(category)}</td>
+                            <td>${bit.description}</td>
+                            <td>${lastUpdate}</td>
+                            <td><span class="status-badge ${bitActive ? 'ok' : 'stale'}">${bitActive ? 'Active' : 'Inactive'}</span></td>
+                        </tr>
+                    `);
+                }
+            }
+        }
+
+        tbody.innerHTML = rows.join('');
+    }
+
+    updateTableRow(name, data) {
+        const row = document.querySelector(`tr[data-name="${name}"]`);
+        if (row) {
+            const displayValue = data.scaled_value ?? data.value ?? '--';
+            const formattedValue = typeof displayValue === 'number'
+                ? this.formatValue(displayValue, 2) : displayValue;
+            const lastUpdate = data.last_update
+                ? new Date(data.last_update).toLocaleTimeString() : '--';
+            const status = this.getValueStatus(data);
+
+            row.cells[1].textContent = formattedValue;
+            row.cells[5].textContent = lastUpdate;
+            row.cells[6].innerHTML = `<span class="status-badge ${status.class}">${status.text}</span>`;
+        }
     }
 
     getValueStatus(data) {
@@ -330,79 +499,13 @@ class BMSMonitor {
         return { class: 'ok', text: 'OK' };
     }
 
-    updateSingleValue(name, data) {
-        const nodeData = this.data[this.nodeId];
-        if (!nodeData) return;
-
-        // Update specific elements based on name
-        switch (name) {
-            case 'battery_voltage':
-                this.updateElement('batteryVoltage', this.formatValue(data.scaled_value ?? data.value, 1));
-                this.addSparklinePoint('voltage', data.scaled_value ?? data.value);
-                this.drawSparkline('voltageSparkline', this.sparklineData.voltage, '#8b5cf6');
-                break;
-            case 'battery_current':
-                this.updateElement('batteryCurrent', this.formatValue(data.scaled_value ?? data.value, 1));
-                this.addSparklinePoint('current', data.scaled_value ?? data.value);
-                this.drawSparkline('currentSparkline', this.sparklineData.current, '#f59e0b');
-                break;
-            case 'state_of_charge':
-                this.updateElement('stateOfCharge', Math.round(data.value));
-                document.getElementById('socProgress').style.width = `${data.value}%`;
-                break;
-            case 'state_of_health':
-                this.updateElement('stateOfHealth', Math.round(data.value));
-                document.getElementById('sohProgress').style.width = `${data.value}%`;
-                break;
-        }
-
-        // Update table row
-        if (nodeData.values) {
-            nodeData.values[name] = data;
-            this.updateTableRow(name, data);
-        }
-
-        // Update cell voltages and temperatures if applicable
-        if (name.startsWith('cell_voltage_') || name.startsWith('cell_temperature_')) {
-            this.updateCellVoltages(nodeData.values);
-            this.updateTemperatures(nodeData.values);
-        }
-    }
-
-    updateTableRow(name, data) {
-        const row = document.querySelector(`tr[data-name="${name}"]`);
-        if (row) {
-            const displayValue = data.scaled_value ?? data.value ?? '--';
-            const formattedValue = typeof displayValue === 'number'
-                ? this.formatValue(displayValue, 2)
-                : displayValue;
-            const lastUpdate = data.last_update
-                ? new Date(data.last_update).toLocaleTimeString()
-                : '--';
-            const status = this.getValueStatus(data);
-
-            row.cells[1].textContent = formattedValue;
-            row.cells[4].textContent = lastUpdate;
-            row.cells[5].innerHTML = `<span class="status-badge ${status.class}">${status.text}</span>`;
-        }
-    }
-
     // Sparkline Drawing
-    addSparklinePoint(key, value) {
-        if (value === null || value === undefined) return;
-
-        this.sparklineData[key].push(value);
-        if (this.sparklineData[key].length > this.maxSparklinePoints) {
-            this.sparklineData[key].shift();
-        }
-    }
-
     drawSparkline(containerId, data, color) {
         const container = document.getElementById(containerId);
         if (!container || data.length < 2) return;
 
         const width = container.clientWidth || 200;
-        const height = container.clientHeight || 40;
+        const height = container.clientHeight || 30;
         const padding = 2;
 
         const min = Math.min(...data);
@@ -427,15 +530,6 @@ class BMSMonitor {
     }
 
     // Utility Functions
-    updateElement(id, value) {
-        const el = document.getElementById(id);
-        if (el && el.textContent !== String(value)) {
-            el.textContent = value;
-            el.classList.add('value-updated');
-            setTimeout(() => el.classList.remove('value-updated'), 500);
-        }
-    }
-
     formatValue(value, decimals = 2) {
         if (value === null || value === undefined) return '--';
         if (typeof value === 'number') {
@@ -444,26 +538,22 @@ class BMSMonitor {
         return value;
     }
 
+    escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    slugify(str) {
+        return str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    }
+
     // Event Listeners
     setupEventListeners() {
-        // Filter change
         window.filterValues = () => {
             const nodeData = this.data[this.nodeId];
             if (nodeData && nodeData.values) {
                 this.updateValuesTable(nodeData.values);
-            }
-        };
-
-        // Toggle handlers
-        window.handleToggle = (name, checked) => {
-            this.sendWriteCommand(name, checked ? 1 : 0);
-        };
-
-        // Set value handlers
-        window.handleSetValue = (name, value) => {
-            const numValue = parseFloat(value);
-            if (!isNaN(numValue)) {
-                this.sendWriteCommand(name, numValue);
             }
         };
     }
@@ -501,10 +591,10 @@ class BMSMonitor {
 
     getToastIcon(type) {
         switch (type) {
-            case 'success': return '✓';
-            case 'error': return '✕';
-            case 'warning': return '⚠';
-            default: return 'ℹ';
+            case 'success': return '&#10003;';
+            case 'error': return '&#10005;';
+            case 'warning': return '&#9888;';
+            default: return '&#8505;';
         }
     }
 }

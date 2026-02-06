@@ -153,6 +153,29 @@ class WebServer:
                 "value": request.value
             }
 
+        @self.app.get("/api/categories")
+        async def get_categories():
+            """Get all categories and their tab groupings."""
+            categories = self.store.get_categories()
+            # Group categories into tabs of 3
+            tabs = []
+            for i in range(0, len(categories), 3):
+                tab_categories = categories[i:i + 3]
+                tabs.append({
+                    "tab_index": i // 3,
+                    "tab_label": " / ".join(tab_categories),
+                    "categories": tab_categories,
+                })
+            return {"categories": categories, "tabs": tabs}
+
+        @self.app.get("/api/nodes/{node_id}/categories")
+        async def get_node_categories(node_id: int):
+            """Get values grouped by category for a node."""
+            by_category = self.store.get_values_by_category(node_id)
+            if not by_category:
+                raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+            return {"node_id": node_id, "categories": by_category}
+
         @self.app.get("/api/config")
         async def get_config():
             """Get current configuration summary."""
@@ -173,6 +196,7 @@ class WebServer:
                         "description": value_data.get("description"),
                         "unit": value_data.get("unit", ""),
                         "poll_interval": value_data.get("poll_interval"),
+                        "category": value_data.get("category", ""),
                     }
                     if value_data.get("operation") == "read":
                         node_summary["read_values"].append(value_summary)
@@ -189,10 +213,22 @@ class WebServer:
             logger.info(f"WebSocket client connected. Total: {len(self._websocket_clients)}")
 
             try:
-                # Send initial data
+                # Send initial data including categories
+                categories = self.store.get_categories()
+                tabs = []
+                for i in range(0, len(categories), 3):
+                    tab_categories = categories[i:i + 3]
+                    tabs.append({
+                        "tab_index": i // 3,
+                        "tab_label": " / ".join(tab_categories),
+                        "categories": tab_categories,
+                    })
+
                 initial_data = {
                     "type": "initial",
                     "data": self.store.get_all_values(),
+                    "categories": categories,
+                    "tabs": tabs,
                     "timestamp": datetime.now().isoformat()
                 }
                 await websocket.send_json(initial_data)

@@ -8,10 +8,43 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Callable
 from datetime import datetime
-from collections import deque
+from collections import deque, OrderedDict
 import json
 import csv
 import os
+
+
+@dataclass
+class BitDefinition:
+    """Defines how a single bit in a decomposed value is interpreted."""
+    bit: int
+    name: str
+    description: str = ""
+    values: Dict[int, Any] = field(default_factory=dict)  # {0: val_when_0, 1: val_when_1}
+    factor: float = 1.0
+
+
+@dataclass
+class DecomposedBitValue:
+    """Runtime state of a single decomposed bit."""
+    bit: int
+    name: str
+    description: str
+    bit_value: int = 0          # raw bit: 0 or 1
+    assigned_value: Any = 0     # value mapped from bit state
+    factor: float = 1.0
+    computed_value: float = 0.0  # assigned_value * factor (logged)
+
+    def to_dict(self) -> Dict:
+        return {
+            "bit": self.bit,
+            "name": self.name,
+            "description": self.description,
+            "bit_value": self.bit_value,
+            "assigned_value": self.assigned_value,
+            "factor": self.factor,
+            "computed_value": self.computed_value,
+        }
 
 
 @dataclass
@@ -37,10 +70,13 @@ class SDOValue:
     error_count: int = 0
     read_count: int = 0
     write_count: int = 0
+    category: str = ""
+    data_decompose: List[BitDefinition] = field(default_factory=list)
+    decomposed_values: List[DecomposedBitValue] = field(default_factory=list)
 
     def to_dict(self) -> Dict:
         """Convert to dictionary for JSON serialization."""
-        return {
+        result = {
             "name": self.name,
             "index": hex(self.index),
             "subindex": hex(self.subindex),
@@ -58,7 +94,11 @@ class SDOValue:
             "write_count": self.write_count,
             "min_value": self.min_value,
             "max_value": self.max_value,
+            "category": self.category,
         }
+        if self.decomposed_values:
+            result["decomposed"] = [dv.to_dict() for dv in self.decomposed_values]
+        return result
 
     def get_scaled_value(self) -> Any:
         """Get the value with scale applied."""
@@ -67,6 +107,32 @@ class SDOValue:
         if isinstance(self.value, (int, float)) and self.scale != 1.0:
             return self.value * self.scale
         return self.value
+
+    def decompose_value(self) -> List[DecomposedBitValue]:
+        """Decompose the current uint value into individual bit values."""
+        if not self.data_decompose or self.value is None:
+            return []
+
+        raw_int = int(self.value)
+        results = []
+        for bit_def in self.data_decompose:
+            bit_val = (raw_int >> bit_def.bit) & 1
+            assigned = bit_def.values.get(bit_val, bit_val)
+            computed = assigned * bit_def.factor
+
+            dv = DecomposedBitValue(
+                bit=bit_def.bit,
+                name=bit_def.name,
+                description=bit_def.description,
+                bit_value=bit_val,
+                assigned_value=assigned,
+                factor=bit_def.factor,
+                computed_value=computed,
+            )
+            results.append(dv)
+
+        self.decomposed_values = results
+        return results
 
 
 @dataclass
@@ -126,6 +192,23 @@ class DataLogger:
 
         with self.lock:
             self.buffer.append(entry)
+
+            # If this value has decomposed bits, log each bit separately
+            if sdo_value.decomposed_values:
+                for dv in sdo_value.decomposed_values:
+                    bit_entry = {
+                        "timestamp": datetime.now().isoformat(),
+                        "node_id": node_id,
+                        "name": f"{sdo_value.name}.{dv.name}",
+                        "index": hex(sdo_value.index),
+                        "subindex": hex(sdo_value.subindex),
+                        "value": dv.bit_value,
+                        "scaled_value": dv.computed_value,
+                        "unit": "",
+                        "operation": sdo_value.operation,
+                    }
+                    self.buffer.append(bit_entry)
+
             if len(self.buffer) >= self.buffer_size or \
                (time.time() - self.last_flush) >= self.flush_interval:
                 self._flush()
@@ -234,6 +317,10 @@ class DataStore:
                 else:
                     sdo_value.write_count += 1
 
+            # Decompose value into bits if configured
+            if sdo_value.data_decompose and error is None:
+                sdo_value.decompose_value()
+
             # Update node communication status
             node.is_connected = error is None
             if error is None:
@@ -284,6 +371,32 @@ class DataStore:
                     return {}
                 return self._nodes[node_id].to_dict()
             return {nid: node.to_dict() for nid, node in self._nodes.items()}
+
+    def get_categories(self, node_id: Optional[int] = None) -> List[str]:
+        """Get ordered list of unique categories across all SDO values."""
+        with self._lock:
+            categories = OrderedDict()
+            nodes = self._nodes.values()
+            if node_id is not None and node_id in self._nodes:
+                nodes = [self._nodes[node_id]]
+            for node in nodes:
+                for sdo_value in node.values.values():
+                    cat = sdo_value.category or "Uncategorized"
+                    categories[cat] = True
+            return list(categories.keys())
+
+    def get_values_by_category(self, node_id: int) -> Dict[str, List[Dict]]:
+        """Get values grouped by category for a node."""
+        with self._lock:
+            if node_id not in self._nodes:
+                return {}
+            result = OrderedDict()
+            for sdo_value in self._nodes[node_id].values.values():
+                cat = sdo_value.category or "Uncategorized"
+                if cat not in result:
+                    result[cat] = []
+                result[cat].append(sdo_value.to_dict())
+            return result
 
     def get_read_values(self, node_id: int) -> List[SDOValue]:
         """Get all read operation values for a node."""
