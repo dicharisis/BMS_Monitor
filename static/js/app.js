@@ -171,21 +171,21 @@ class BMSMonitor {
             </button>
         `).join('');
 
-        // Build tab panes - each tab has 3 category columns
+        // Build tab panes - one category per tab, full width
         contentEl.innerHTML = this.tabs.map((tab, i) => `
             <div class="tab-pane ${i === 0 ? 'active' : ''}" data-tab-index="${i}">
-                <div class="category-columns">
-                    ${tab.categories.map(cat => `
-                        <section class="category-section card" data-category="${this.escapeHtml(cat)}">
-                            <div class="card-header">
-                                <h3>${this.escapeHtml(cat)}</h3>
-                            </div>
-                            <div class="category-content" id="cat-${this.slugify(cat)}">
-                                <!-- Dynamically populated -->
-                            </div>
-                        </section>
-                    `).join('')}
-                </div>
+                ${tab.categories.map(cat => `
+                    <section class="category-panel" data-category="${this.escapeHtml(cat)}">
+                        <div class="category-panel-header">
+                            <div class="category-panel-indicator"></div>
+                            <h3>${this.escapeHtml(cat)}</h3>
+                            <span class="category-item-count" id="cat-count-${this.slugify(cat)}">0 items</span>
+                        </div>
+                        <div class="category-grid" id="cat-${this.slugify(cat)}">
+                            <!-- Dynamically populated -->
+                        </div>
+                    </section>
+                `).join('')}
             </div>
         `).join('');
     }
@@ -287,19 +287,33 @@ class BMSMonitor {
         }
 
         let html = '';
+        let itemCount = 0;
 
         for (const [name, data] of entries) {
-            // Check if this value has decomposed bits
+            // Decomposed bits: each bit becomes its own separate entity
             if (data.decomposed && data.decomposed.length > 0) {
-                html += this.renderDecomposedValue(name, data);
+                // Show the parent register as a compact header
+                html += this.renderRegisterHeader(name, data);
+                itemCount++;
+                // Each bit is a standalone card
+                for (const bit of data.decomposed) {
+                    html += this.renderBitEntity(name, bit);
+                    itemCount++;
+                }
             } else if (data.operation === 'write') {
                 html += this.renderWriteControl(name, data);
+                itemCount++;
             } else {
                 html += this.renderReadValue(name, data);
+                itemCount++;
             }
         }
 
         container.innerHTML = html;
+
+        // Update item count badge
+        const countEl = document.getElementById(`cat-count-${this.slugify(category)}`);
+        if (countEl) countEl.textContent = `${itemCount} items`;
 
         // Re-attach event listeners for controls
         this.attachControlListeners(container);
@@ -339,36 +353,42 @@ class BMSMonitor {
         `;
     }
 
-    // Render a decomposed bit-field value
-    renderDecomposedValue(name, data) {
+    // Render a compact register header for a decomposed value
+    renderRegisterHeader(name, data) {
         const rawValue = data.value ?? 0;
         const binaryStr = (rawValue >>> 0).toString(2).padStart(8, '0');
-
-        let bitsHtml = data.decomposed.map(bit => {
-            const isActive = bit.bit_value === 1;
-            const statusClass = isActive ? 'bit-active' : 'bit-inactive';
-            return `
-                <div class="bit-item ${statusClass}">
-                    <div class="bit-header">
-                        <span class="bit-name">${bit.description || bit.name}</span>
-                        <span class="bit-indicator">${isActive ? 'ON' : 'OFF'}</span>
-                    </div>
-                    <div class="bit-details">
-                        <span class="bit-label">Bit ${bit.bit}</span>
-                        <span class="bit-computed">${bit.computed_value}</span>
-                    </div>
-                </div>
-            `;
-        }).join('');
+        const status = this.getValueStatus(data);
 
         return `
-            <div class="decomposed-value" data-name="${name}">
-                <div class="decomposed-header">
-                    <span class="decomposed-title">${data.description || name}</span>
-                    <span class="decomposed-raw">0x${rawValue.toString(16).toUpperCase().padStart(4, '0')} (${binaryStr})</span>
+            <div class="register-header" data-name="${name}">
+                <div class="register-header-left">
+                    <span class="register-led ${status.class}"></span>
+                    <span class="register-title">${data.description || name}</span>
                 </div>
-                <div class="bit-grid">
-                    ${bitsHtml}
+                <div class="register-header-right">
+                    <span class="register-raw">0x${rawValue.toString(16).toUpperCase().padStart(4, '0')}</span>
+                    <span class="register-binary">${binaryStr}</span>
+                </div>
+            </div>
+        `;
+    }
+
+    // Render a single bit as a standalone entity card
+    renderBitEntity(parentName, bit) {
+        const isActive = bit.bit_value === 1;
+        const stateClass = isActive ? 'bit-entity-active' : 'bit-entity-inactive';
+        const isFault = bit.name.includes('fault') || bit.name.includes('shutdown') || bit.name.includes('fail') || bit.name.includes('short');
+        const faultClass = isFault && isActive ? 'bit-entity-alarm' : '';
+
+        return `
+            <div class="bit-entity ${stateClass} ${faultClass}" data-name="${parentName}.${bit.name}">
+                <div class="bit-entity-header">
+                    <span class="bit-entity-label">${bit.description || bit.name}</span>
+                    <span class="bit-entity-state">${isActive ? 'ON' : 'OFF'}</span>
+                </div>
+                <div class="bit-entity-footer">
+                    <span class="bit-entity-address">BIT ${bit.bit}</span>
+                    <span class="bit-entity-value">${bit.computed_value}</span>
                 </div>
             </div>
         `;

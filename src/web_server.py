@@ -157,14 +157,13 @@ class WebServer:
         async def get_categories():
             """Get all categories and their tab groupings."""
             categories = self.store.get_categories()
-            # Group categories into tabs of 3
+            # One tab per category - new categories auto-integrate
             tabs = []
-            for i in range(0, len(categories), 3):
-                tab_categories = categories[i:i + 3]
+            for i, cat in enumerate(categories):
                 tabs.append({
-                    "tab_index": i // 3,
-                    "tab_label": " / ".join(tab_categories),
-                    "categories": tab_categories,
+                    "tab_index": i,
+                    "tab_label": cat,
+                    "categories": [cat],
                 })
             return {"categories": categories, "tabs": tabs}
 
@@ -216,12 +215,11 @@ class WebServer:
                 # Send initial data including categories and node info
                 categories = self.store.get_categories()
                 tabs = []
-                for i in range(0, len(categories), 3):
-                    tab_categories = categories[i:i + 3]
+                for i, cat in enumerate(categories):
                     tabs.append({
-                        "tab_index": i // 3,
-                        "tab_label": " / ".join(tab_categories),
-                        "categories": tab_categories,
+                        "tab_index": i,
+                        "tab_label": cat,
+                        "categories": [cat],
                     })
 
                 # Build node info list for device category display
