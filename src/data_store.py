@@ -231,7 +231,7 @@ class DataLogger:
     def _flush_csv(self):
         """Flush buffer to CSV file."""
         file_exists = os.path.exists(self.file_path)
-        with open(self.file_path, "a", newline="") as f:
+        with open(self.file_path, "a", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=self.buffer[0].keys())
             if not file_exists:
                 writer.writeheader()
@@ -239,9 +239,9 @@ class DataLogger:
 
     def _flush_json(self):
         """Flush buffer to JSON lines file."""
-        with open(self.file_path, "a") as f:
+        with open(self.file_path, "a", encoding="utf-8") as f:
             for entry in self.buffer:
-                f.write(json.dumps(entry) + "\n")
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
     def flush_now(self):
         """Force flush the buffer immediately."""
