@@ -373,8 +373,29 @@ class BMSMonitor {
         `;
     }
 
-    // Render a single bit as a standalone entity card
+    // Render a single bit/field as a standalone entity card
     renderBitEntity(parentName, bit) {
+        const numBits = bit.num_bits || 1;
+
+        if (numBits > 1) {
+            // Multi-bit field: display as a numeric uint value
+            return `
+                <div class="bit-entity bit-entity-multibit" data-name="${parentName}.${bit.name}">
+                    <div class="bit-entity-header">
+                        <span class="bit-entity-label">${bit.description || bit.name}</span>
+                    </div>
+                    <div class="bit-entity-body-numeric">
+                        <span class="bit-entity-number">${bit.computed_value}</span>
+                    </div>
+                    <div class="bit-entity-footer">
+                        <span class="bit-entity-address">BITS ${bit.bit}:${bit.bit + numBits - 1}</span>
+                        <span class="bit-entity-raw">raw: ${bit.bit_value}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Single-bit field: binary ON/OFF display
         const isActive = bit.bit_value === 1;
         const stateClass = isActive ? 'bit-entity-active' : 'bit-entity-inactive';
         const isFault = bit.name.includes('fault') || bit.name.includes('shutdown') || bit.name.includes('fail') || bit.name.includes('short');
@@ -503,19 +524,32 @@ class BMSMonitor {
                 </tr>
             `);
 
-            // If decomposed, add sub-rows for each bit
+            // If decomposed, add sub-rows for each bit/field
             if (data.decomposed) {
                 for (const bit of data.decomposed) {
-                    const bitActive = bit.bit_value === 1;
+                    const numBits = bit.num_bits || 1;
+                    let displayVal, statusBadge;
+
+                    if (numBits > 1) {
+                        // Multi-bit: show numeric value
+                        displayVal = `${bit.computed_value} (raw: ${bit.bit_value})`;
+                        statusBadge = `<span class="status-badge ok">${bit.bit_value}</span>`;
+                    } else {
+                        // Single-bit: show ON/OFF
+                        const bitActive = bit.bit_value === 1;
+                        displayVal = `${bitActive ? 'ON' : 'OFF'} (${bit.computed_value})`;
+                        statusBadge = `<span class="status-badge ${bitActive ? 'ok' : 'stale'}">${bitActive ? 'Active' : 'Inactive'}</span>`;
+                    }
+
                     rows.push(`
                         <tr data-name="${name}.${bit.name}" class="decomposed-row">
                             <td class="indent">${bit.name}</td>
-                            <td class="value-cell">${bitActive ? 'ON' : 'OFF'} (${bit.computed_value})</td>
+                            <td class="value-cell">${displayVal}</td>
                             <td>--</td>
                             <td>${this.escapeHtml(category)}</td>
                             <td>${bit.description}</td>
                             <td>${lastUpdate}</td>
-                            <td><span class="status-badge ${bitActive ? 'ok' : 'stale'}">${bitActive ? 'Active' : 'Inactive'}</span></td>
+                            <td>${statusBadge}</td>
                         </tr>
                     `);
                 }

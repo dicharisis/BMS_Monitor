@@ -696,6 +696,28 @@ body {
     color: var(--color-data-cyan);
 }
 
+/* Multi-bit field: numeric display instead of ON/OFF */
+.bit-entity-multibit::before {
+    background: var(--color-data-cyan);
+}
+
+.bit-entity-body-numeric {
+    margin-bottom: var(--spacing-sm);
+}
+
+.bit-entity-number {
+    font-size: 1.3rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--color-data-cyan);
+}
+
+.bit-entity-raw {
+    font-size: 0.6rem;
+    font-family: var(--font-mono);
+    color: var(--color-text-muted);
+}
+
 /* ============================================================
    CONTROLS - Industrial switches and inputs
    ============================================================ */
