@@ -31,19 +31,14 @@
 
         <!-- Main Content -->
         <main class="main-content">
-            <!-- Device Info Banner -->
-            <div class="device-banner" id="deviceBanner">
-                <!-- Dynamically populated with node device category -->
-            </div>
-
-            <!-- Tab Navigation -->
-            <nav class="tab-navigation" id="tabNavigation">
-                <!-- Tabs are dynamically populated from config -->
+            <!-- Node Tab Navigation (top-level: one tab per node) -->
+            <nav class="node-tab-navigation" id="nodeTabNavigation">
+                <!-- Node tabs are dynamically populated -->
             </nav>
 
-            <!-- Tab Content Container -->
-            <div class="tab-content-container" id="tabContentContainer">
-                <!-- Tab panes are dynamically populated -->
+            <!-- Node Tab Content (each node has its own category tabs + content) -->
+            <div class="node-tab-content-container" id="nodeTabContentContainer">
+                <!-- Node panes with nested category tabs are dynamically populated -->
             </div>
 
             <!-- All Values Table (always visible below tabs) -->

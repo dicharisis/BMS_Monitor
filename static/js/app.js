@@ -1,6 +1,6 @@
 /**
  * BMS Monitor - Frontend Application
- * Tab-based category layout with data decomposition support
+ * Two-level tab layout: Node tabs (top) with nested category tabs per node
  */
 
 class BMSMonitor {
@@ -10,11 +10,10 @@ class BMSMonitor {
         this.maxReconnectAttempts = 10;
         this.reconnectDelay = 1000;
         this.data = {};
-        this.nodeId = 1;
         this.nodesInfo = [];
-        this.categories = [];
-        this.tabs = [];
-        this.activeTabIndex = 0;
+        this.perNode = {};           // nodeId -> { categories, tabs }
+        this.activeNodeId = null;    // currently selected node tab
+        this.activeCategoryTab = {}; // nodeId -> active category tab index
         this.sparklineData = {};
         this.maxSparklinePoints = 50;
 
@@ -95,18 +94,13 @@ class BMSMonitor {
     handleMessage(message) {
         switch (message.type) {
             case 'initial':
-                // Store node info, categories and tabs from initial message
                 if (message.nodes_info) {
                     this.nodesInfo = message.nodes_info;
                 }
-                if (message.categories) {
-                    this.categories = message.categories;
+                if (message.per_node) {
+                    this.perNode = message.per_node;
                 }
-                if (message.tabs) {
-                    this.tabs = message.tabs;
-                }
-                this.buildDeviceBanner();
-                this.buildTabUI();
+                this.buildNodeTabUI();
                 this.handleFullUpdate(message.data);
                 break;
             case 'full_update':
@@ -127,12 +121,44 @@ class BMSMonitor {
             `Last update: ${new Date().toLocaleTimeString()}`;
     }
 
-    // Build the device info banner showing node identity and category
-    buildDeviceBanner() {
-        const bannerEl = document.getElementById('deviceBanner');
-        if (!bannerEl || !this.nodesInfo.length) return;
+    // Build the top-level node tabs and nested category tabs
+    buildNodeTabUI() {
+        const nodeNavEl = document.getElementById('nodeTabNavigation');
+        const nodeContentEl = document.getElementById('nodeTabContentContainer');
 
-        bannerEl.innerHTML = this.nodesInfo.map(node => {
+        if (!this.nodesInfo.length) return;
+
+        // Default to first node if none selected
+        if (this.activeNodeId === null) {
+            this.activeNodeId = this.nodesInfo[0].node_id;
+        }
+
+        // Build node tab buttons
+        nodeNavEl.innerHTML = this.nodesInfo.map(node => {
+            const isActive = node.node_id === this.activeNodeId;
+            const nodeData = this.data[node.node_id];
+            const connected = nodeData && nodeData.is_connected;
+            const statusClass = connected ? 'node-tab-online' : 'node-tab-pending';
+
+            return `
+                <button class="node-tab-button ${isActive ? 'active' : ''} ${statusClass}"
+                        data-node-id="${node.node_id}"
+                        onclick="bmsMonitor.switchNodeTab(${node.node_id})">
+                    <span class="node-tab-status-dot"></span>
+                    <span class="node-tab-label">${this.escapeHtml(node.name)}</span>
+                    <span class="node-tab-id">ID ${node.node_id}</span>
+                </button>
+            `;
+        }).join('');
+
+        // Build a content pane for each node (each containing its own category tabs)
+        nodeContentEl.innerHTML = this.nodesInfo.map(node => {
+            const isActive = node.node_id === this.activeNodeId;
+            const nodePerNode = this.perNode[node.node_id] || { categories: [], tabs: [] };
+            const nodeTabs = nodePerNode.tabs || [];
+            const activeCatIdx = this.activeCategoryTab[node.node_id] || 0;
+
+            // Device info banner for this node
             const category = node.device_category || 'Unknown Device';
             const name = node.name || `Node ${node.node_id}`;
             const nodeData = this.data[node.node_id];
@@ -141,83 +167,120 @@ class BMSMonitor {
             const statusText = connected ? 'ONLINE' : 'WAITING';
 
             return `
-                <div class="device-card">
-                    <div class="device-card-left">
-                        <span class="device-category-label">${this.escapeHtml(category)}</span>
-                        <span class="device-node-name">${this.escapeHtml(name)}</span>
+                <div class="node-tab-pane ${isActive ? 'active' : ''}" data-node-id="${node.node_id}">
+                    <!-- Device banner for this node -->
+                    <div class="device-banner">
+                        <div class="device-card">
+                            <div class="device-card-left">
+                                <span class="device-category-label">${this.escapeHtml(category)}</span>
+                                <span class="device-node-name">${this.escapeHtml(name)}</span>
+                            </div>
+                            <div class="device-card-right">
+                                <span class="device-node-id">Node ${node.node_id}</span>
+                                <span class="device-status ${statusClass}">${statusText}</span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="device-card-right">
-                        <span class="device-node-id">Node ${node.node_id}</span>
-                        <span class="device-status ${statusClass}">${statusText}</span>
+
+                    <!-- Category tab navigation for this node -->
+                    <nav class="tab-navigation" id="catNav-${node.node_id}">
+                        ${nodeTabs.map((tab, i) => `
+                            <button class="tab-button ${i === activeCatIdx ? 'active' : ''}"
+                                    data-tab-index="${i}"
+                                    data-node-id="${node.node_id}"
+                                    onclick="bmsMonitor.switchCategoryTab(${node.node_id}, ${i})">
+                                ${tab.tab_label}
+                            </button>
+                        `).join('')}
+                    </nav>
+
+                    <!-- Category tab content for this node -->
+                    <div class="tab-content-container" id="catContent-${node.node_id}">
+                        ${nodeTabs.map((tab, i) => `
+                            <div class="tab-pane ${i === activeCatIdx ? 'active' : ''}"
+                                 data-tab-index="${i}" data-node-id="${node.node_id}">
+                                ${tab.categories.map(cat => `
+                                    <section class="category-panel" data-category="${this.escapeHtml(cat)}">
+                                        <div class="category-panel-header">
+                                            <div class="category-panel-indicator"></div>
+                                            <h3>${this.escapeHtml(cat)}</h3>
+                                            <span class="category-item-count"
+                                                  id="cat-count-${node.node_id}-${this.slugify(cat)}">0 items</span>
+                                        </div>
+                                        <div class="category-grid"
+                                             id="cat-${node.node_id}-${this.slugify(cat)}">
+                                            <!-- Dynamically populated -->
+                                        </div>
+                                    </section>
+                                `).join('')}
+                            </div>
+                        `).join('')}
                     </div>
                 </div>
             `;
         }).join('');
     }
 
-    // Build the tab navigation and content panes from categories
-    buildTabUI() {
-        const navEl = document.getElementById('tabNavigation');
-        const contentEl = document.getElementById('tabContentContainer');
+    switchNodeTab(nodeId) {
+        this.activeNodeId = nodeId;
 
-        if (!this.tabs.length) return;
+        // Update node tab button states
+        document.querySelectorAll('.node-tab-button').forEach(btn => {
+            btn.classList.toggle('active', parseInt(btn.dataset.nodeId) === nodeId);
+        });
 
-        // Build tab buttons
-        navEl.innerHTML = this.tabs.map((tab, i) => `
-            <button class="tab-button ${i === 0 ? 'active' : ''}"
-                    data-tab-index="${i}"
-                    onclick="bmsMonitor.switchTab(${i})">
-                ${tab.tab_label}
-            </button>
-        `).join('');
+        // Update node pane visibility
+        document.querySelectorAll('.node-tab-pane').forEach(pane => {
+            pane.classList.toggle('active', parseInt(pane.dataset.nodeId) === nodeId);
+        });
 
-        // Build tab panes - one category per tab, full width
-        contentEl.innerHTML = this.tabs.map((tab, i) => `
-            <div class="tab-pane ${i === 0 ? 'active' : ''}" data-tab-index="${i}">
-                ${tab.categories.map(cat => `
-                    <section class="category-panel" data-category="${this.escapeHtml(cat)}">
-                        <div class="category-panel-header">
-                            <div class="category-panel-indicator"></div>
-                            <h3>${this.escapeHtml(cat)}</h3>
-                            <span class="category-item-count" id="cat-count-${this.slugify(cat)}">0 items</span>
-                        </div>
-                        <div class="category-grid" id="cat-${this.slugify(cat)}">
-                            <!-- Dynamically populated -->
-                        </div>
-                    </section>
-                `).join('')}
-            </div>
-        `).join('');
+        // Update the values table for the active node
+        const nodeData = this.data[nodeId];
+        if (nodeData && nodeData.values) {
+            this.updateValuesTable(nodeId, nodeData.values);
+        }
     }
 
-    switchTab(index) {
-        this.activeTabIndex = index;
+    switchCategoryTab(nodeId, index) {
+        this.activeCategoryTab[nodeId] = index;
 
-        // Update button states
-        document.querySelectorAll('.tab-button').forEach(btn => {
-            btn.classList.toggle('active', parseInt(btn.dataset.tabIndex) === index);
-        });
+        // Update category tab buttons for this node
+        const navEl = document.getElementById(`catNav-${nodeId}`);
+        if (navEl) {
+            navEl.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.tabIndex) === index);
+            });
+        }
 
-        // Update pane visibility
-        document.querySelectorAll('.tab-pane').forEach(pane => {
-            pane.classList.toggle('active', parseInt(pane.dataset.tabIndex) === index);
-        });
+        // Update category pane visibility for this node
+        const contentEl = document.getElementById(`catContent-${nodeId}`);
+        if (contentEl) {
+            contentEl.querySelectorAll('.tab-pane').forEach(pane => {
+                pane.classList.toggle('active', parseInt(pane.dataset.tabIndex) === index);
+            });
+        }
     }
 
     handleFullUpdate(data) {
         this.data = data;
 
-        const nodeIds = Object.keys(data);
+        const nodeIds = Object.keys(data).map(Number);
         if (nodeIds.length > 0) {
-            this.nodeId = parseInt(nodeIds[0]);
-            const nodeData = data[this.nodeId];
+            // Refresh node tab UI to update status indicators
+            this.buildNodeTabUI();
 
-            // Refresh device banner status indicators
-            this.buildDeviceBanner();
+            // Populate data for all nodes
+            for (const nodeId of nodeIds) {
+                const nodeData = data[nodeId];
+                if (nodeData && nodeData.values) {
+                    this.updateAllCategories(nodeId, nodeData.values);
+                }
+            }
 
-            if (nodeData && nodeData.values) {
-                this.updateAllCategories(nodeData.values);
-                this.updateValuesTable(nodeData.values);
+            // Update values table for the active node
+            const activeData = data[this.activeNodeId];
+            if (activeData && activeData.values) {
+                this.updateValuesTable(this.activeNodeId, activeData.values);
             }
         }
     }
@@ -228,14 +291,14 @@ class BMSMonitor {
         }
         this.data[nodeId].values[name] = valueData;
 
-        // Update the category section that contains this value
+        // Update the category section that contains this value (for this node)
         const category = valueData.category || 'Uncategorized';
-        const containerId = `cat-${this.slugify(category)}`;
+        const containerId = `cat-${nodeId}-${this.slugify(category)}`;
         const container = document.getElementById(containerId);
         if (container) {
-            // Collect all values for this category and re-render
+            // Collect all values for this category from this node and re-render
             const catValues = {};
-            const nodeData = this.data[this.nodeId];
+            const nodeData = this.data[nodeId];
             if (nodeData && nodeData.values) {
                 for (const [n, v] of Object.entries(nodeData.values)) {
                     if ((v.category || 'Uncategorized') === category) {
@@ -243,22 +306,45 @@ class BMSMonitor {
                     }
                 }
             }
-            this.renderCategoryContent(containerId, category, catValues);
+            this.renderCategoryContent(containerId, nodeId, category, catValues);
         }
 
-        // Update table row
-        this.updateTableRow(name, valueData);
+        // Update table row if this is the active node
+        if (nodeId === this.activeNodeId) {
+            this.updateTableRow(name, valueData);
 
-        // Highlight updated row
-        const row = document.querySelector(`tr[data-name="${name}"]`);
-        if (row) {
-            row.classList.add('value-updated');
-            setTimeout(() => row.classList.remove('value-updated'), 500);
+            // Highlight updated row
+            const row = document.querySelector(`tr[data-name="${name}"]`);
+            if (row) {
+                row.classList.add('value-updated');
+                setTimeout(() => row.classList.remove('value-updated'), 500);
+            }
+        }
+
+        // Update device status in node tab button
+        const nodeData = this.data[nodeId];
+        const connected = nodeData && nodeData.is_connected;
+        const btn = document.querySelector(`.node-tab-button[data-node-id="${nodeId}"]`);
+        if (btn) {
+            btn.classList.toggle('node-tab-online', !!connected);
+            btn.classList.toggle('node-tab-pending', !connected);
+        }
+        // Update device status in the node's banner
+        const pane = document.querySelector(`.node-tab-pane[data-node-id="${nodeId}"]`);
+        if (pane) {
+            const statusEl = pane.querySelector('.device-status');
+            if (statusEl) {
+                statusEl.className = `device-status ${connected ? 'device-online' : 'device-pending'}`;
+                statusEl.textContent = connected ? 'ONLINE' : 'WAITING';
+            }
         }
     }
 
-    // Render all categories with current data
-    updateAllCategories(values) {
+    // Render all categories with current data for a specific node
+    updateAllCategories(nodeId, values) {
+        const nodePerNode = this.perNode[nodeId] || { categories: [], tabs: [] };
+        const categories = nodePerNode.categories || [];
+
         // Group values by category
         const byCategory = {};
         for (const [name, data] of Object.entries(values)) {
@@ -267,16 +353,16 @@ class BMSMonitor {
             byCategory[cat][name] = data;
         }
 
-        // Render each category section
-        for (const cat of this.categories) {
-            const containerId = `cat-${this.slugify(cat)}`;
+        // Render each category section for this node
+        for (const cat of categories) {
+            const containerId = `cat-${nodeId}-${this.slugify(cat)}`;
             const catValues = byCategory[cat] || {};
-            this.renderCategoryContent(containerId, cat, catValues);
+            this.renderCategoryContent(containerId, nodeId, cat, catValues);
         }
     }
 
     // Render content for a single category
-    renderCategoryContent(containerId, category, values) {
+    renderCategoryContent(containerId, nodeId, category, values) {
         const container = document.getElementById(containerId);
         if (!container) return;
 
@@ -301,7 +387,7 @@ class BMSMonitor {
                     itemCount++;
                 }
             } else if (data.operation === 'write') {
-                html += this.renderWriteControl(name, data);
+                html += this.renderWriteControl(name, data, nodeId);
                 itemCount++;
             } else {
                 html += this.renderReadValue(name, data);
@@ -312,11 +398,11 @@ class BMSMonitor {
         container.innerHTML = html;
 
         // Update item count badge
-        const countEl = document.getElementById(`cat-count-${this.slugify(category)}`);
+        const countEl = document.getElementById(`cat-count-${nodeId}-${this.slugify(category)}`);
         if (countEl) countEl.textContent = `${itemCount} items`;
 
         // Re-attach event listeners for controls
-        this.attachControlListeners(container);
+        this.attachControlListeners(container, nodeId);
     }
 
     // Render a standard read value
@@ -416,7 +502,7 @@ class BMSMonitor {
     }
 
     // Render a write control
-    renderWriteControl(name, data) {
+    renderWriteControl(name, data, nodeId) {
         const isToggle = name.includes('enable');
         const currentValue = data.value ?? data.default_value ?? 0;
 
@@ -429,7 +515,8 @@ class BMSMonitor {
                         <div class="toggle-switch">
                             <input type="checkbox" ${checked}
                                    data-write-name="${name}"
-                                   data-write-type="toggle">
+                                   data-write-type="toggle"
+                                   data-node-id="${nodeId}">
                             <span class="toggle-slider"></span>
                         </div>
                     </label>
@@ -449,8 +536,11 @@ class BMSMonitor {
                                ${max !== '' ? `max="${max}"` : ''}
                                step="0.1"
                                data-write-name="${name}"
-                               data-write-type="number">
-                        <button data-write-name="${name}" data-write-type="set-btn">Set</button>
+                               data-write-type="number"
+                               data-node-id="${nodeId}">
+                        <button data-write-name="${name}"
+                                data-write-type="set-btn"
+                                data-node-id="${nodeId}">Set</button>
                     </div>
                 </div>
             `;
@@ -458,12 +548,13 @@ class BMSMonitor {
     }
 
     // Attach event listeners to dynamically created controls
-    attachControlListeners(container) {
+    attachControlListeners(container, nodeId) {
         // Toggle switches
         container.querySelectorAll('input[data-write-type="toggle"]').forEach(input => {
             input.addEventListener('change', (e) => {
                 const name = e.target.dataset.writeName;
-                this.sendWriteCommand(name, e.target.checked ? 1 : 0);
+                const nid = parseInt(e.target.dataset.nodeId);
+                this.sendWriteCommand(nid, name, e.target.checked ? 1 : 0);
             });
         });
 
@@ -471,11 +562,12 @@ class BMSMonitor {
         container.querySelectorAll('button[data-write-type="set-btn"]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const name = e.target.dataset.writeName;
+                const nid = parseInt(e.target.dataset.nodeId);
                 const input = container.querySelector(`input[data-write-name="${name}"][data-write-type="number"]`);
                 if (input) {
                     const numValue = parseFloat(input.value);
                     if (!isNaN(numValue)) {
-                        this.sendWriteCommand(name, numValue);
+                        this.sendWriteCommand(nid, name, numValue);
                     }
                 }
             });
@@ -491,8 +583,8 @@ class BMSMonitor {
         });
     }
 
-    // Values Table
-    updateValuesTable(values) {
+    // Values Table - shows data for a specific node
+    updateValuesTable(nodeId, values) {
         const tbody = document.getElementById('valuesTableBody');
         const filter = document.getElementById('valueFilter').value;
 
@@ -641,18 +733,18 @@ class BMSMonitor {
     // Event Listeners
     setupEventListeners() {
         window.filterValues = () => {
-            const nodeData = this.data[this.nodeId];
+            const nodeData = this.data[this.activeNodeId];
             if (nodeData && nodeData.values) {
-                this.updateValuesTable(nodeData.values);
+                this.updateValuesTable(this.activeNodeId, nodeData.values);
             }
         };
     }
 
-    sendWriteCommand(name, value) {
+    sendWriteCommand(nodeId, name, value) {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify({
                 type: 'write',
-                node_id: this.nodeId,
+                node_id: nodeId,
                 name: name,
                 value: value
             }));

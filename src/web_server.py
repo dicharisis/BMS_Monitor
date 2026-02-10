@@ -155,7 +155,7 @@ class WebServer:
 
         @self.app.get("/api/categories")
         async def get_categories():
-            """Get all categories and their tab groupings."""
+            """Get all categories and their tab groupings, per node."""
             categories = self.store.get_categories()
             # One tab per category - new categories auto-integrate
             tabs = []
@@ -165,7 +165,24 @@ class WebServer:
                     "tab_label": cat,
                     "categories": [cat],
                 })
-            return {"categories": categories, "tabs": tabs}
+
+            # Build per-node categories/tabs
+            per_node = {}
+            for nid in self.store.get_nodes():
+                node_cats = self.store.get_categories(node_id=nid)
+                node_tabs = []
+                for i, cat in enumerate(node_cats):
+                    node_tabs.append({
+                        "tab_index": i,
+                        "tab_label": cat,
+                        "categories": [cat],
+                    })
+                per_node[nid] = {
+                    "categories": node_cats,
+                    "tabs": node_tabs,
+                }
+
+            return {"categories": categories, "tabs": tabs, "per_node": per_node}
 
         @self.app.get("/api/nodes/{node_id}/categories")
         async def get_node_categories(node_id: int):
@@ -223,7 +240,9 @@ class WebServer:
                     })
 
                 # Build node info list for device category display
+                # and per-node categories/tabs
                 nodes_info = []
+                per_node = {}
                 for nid in self.store.get_nodes():
                     node = self.store.get_node(nid)
                     if node:
@@ -232,6 +251,18 @@ class WebServer:
                             "name": node.name,
                             "device_category": node.device_category,
                         })
+                        node_cats = self.store.get_categories(node_id=nid)
+                        node_tabs = []
+                        for i, cat in enumerate(node_cats):
+                            node_tabs.append({
+                                "tab_index": i,
+                                "tab_label": cat,
+                                "categories": [cat],
+                            })
+                        per_node[nid] = {
+                            "categories": node_cats,
+                            "tabs": node_tabs,
+                        }
 
                 initial_data = {
                     "type": "initial",
@@ -239,6 +270,7 @@ class WebServer:
                     "categories": categories,
                     "tabs": tabs,
                     "nodes_info": nodes_info,
+                    "per_node": per_node,
                     "timestamp": datetime.now().isoformat()
                 }
                 await websocket.send_json(initial_data)
