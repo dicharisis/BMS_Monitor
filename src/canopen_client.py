@@ -133,6 +133,7 @@ class CANopenSDOClient(threading.Thread):
                 description=item.get('description', ''),
                 values=values,
                 factor=item.get('factor', 1.0),
+                num_bits=item.get('num_bits', 1),
             )
             bit_defs.append(bit_def)
         return bit_defs

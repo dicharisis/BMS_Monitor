@@ -16,28 +16,31 @@ import os
 
 @dataclass
 class BitDefinition:
-    """Defines how a single bit in a decomposed value is interpreted."""
-    bit: int
+    """Defines how one or more contiguous bits in a decomposed value are interpreted."""
+    bit: int              # starting bit position
     name: str
     description: str = ""
-    values: Dict[int, Any] = field(default_factory=dict)  # {0: val_when_0, 1: val_when_1}
+    values: Dict[int, Any] = field(default_factory=dict)  # {raw_val: mapped_val}
     factor: float = 1.0
+    num_bits: int = 1     # number of contiguous bits (1 = single-bit, >1 = multi-bit field)
 
 
 @dataclass
 class DecomposedBitValue:
-    """Runtime state of a single decomposed bit."""
+    """Runtime state of a decomposed bit field (single or multi-bit)."""
     bit: int
     name: str
     description: str
-    bit_value: int = 0          # raw bit: 0 or 1
-    assigned_value: Any = 0     # value mapped from bit state
+    bit_value: int = 0          # extracted raw value from the bit field
+    assigned_value: Any = 0     # value mapped from extracted value
     factor: float = 1.0
     computed_value: float = 0.0  # assigned_value * factor (logged)
+    num_bits: int = 1           # number of contiguous bits in this field
 
     def to_dict(self) -> Dict:
         return {
             "bit": self.bit,
+            "num_bits": self.num_bits,
             "name": self.name,
             "description": self.description,
             "bit_value": self.bit_value,
@@ -109,14 +112,15 @@ class SDOValue:
         return self.value
 
     def decompose_value(self) -> List[DecomposedBitValue]:
-        """Decompose the current uint value into individual bit values."""
+        """Decompose the current uint value into bit fields."""
         if not self.data_decompose or self.value is None:
             return []
 
         raw_int = int(self.value)
         results = []
         for bit_def in self.data_decompose:
-            bit_val = (raw_int >> bit_def.bit) & 1
+            mask = (1 << bit_def.num_bits) - 1
+            bit_val = (raw_int >> bit_def.bit) & mask
             assigned = bit_def.values.get(bit_val, bit_val)
             computed = assigned * bit_def.factor
 
@@ -128,6 +132,7 @@ class SDOValue:
                 assigned_value=assigned,
                 factor=bit_def.factor,
                 computed_value=computed,
+                num_bits=bit_def.num_bits,
             )
             results.append(dv)
 
