@@ -133,7 +133,7 @@ class BMSMonitor {
             this.activeNodeId = this.nodesInfo[0].node_id;
         }
 
-        // Build node tab buttons + All Values tab
+        // Build node tab buttons
         nodeNavEl.innerHTML = this.nodesInfo.map(node => {
             const isActive = node.node_id === this.activeNodeId;
             const nodeData = this.data[node.node_id];
@@ -149,13 +149,7 @@ class BMSMonitor {
                     <span class="node-tab-id">ID ${node.node_id}</span>
                 </button>
             `;
-        }).join('') + `
-            <button class="node-tab-button ${this.activeNodeId === 'all-values' ? 'active' : ''}"
-                    data-node-id="all-values"
-                    onclick="bmsMonitor.switchNodeTab('all-values')">
-                <span class="node-tab-label">All Values</span>
-            </button>
-        `;
+        }).join('');
 
         // Build a content pane for each node (each containing its own category tabs)
         nodeContentEl.innerHTML = this.nodesInfo.map(node => {
@@ -163,6 +157,7 @@ class BMSMonitor {
             const nodePerNode = this.perNode[node.node_id] || { categories: [], tabs: [] };
             const nodeTabs = nodePerNode.tabs || [];
             const activeCatIdx = this.activeCategoryTab[node.node_id] || 0;
+            const allValuesTabIdx = nodeTabs.length;
 
             // Device info banner for this node
             const category = node.device_category || 'Unknown Device';
@@ -198,6 +193,12 @@ class BMSMonitor {
                                 ${tab.tab_label}
                             </button>
                         `).join('')}
+                        <button class="tab-button ${allValuesTabIdx === activeCatIdx ? 'active' : ''}"
+                                data-tab-index="${allValuesTabIdx}"
+                                data-node-id="${node.node_id}"
+                                onclick="bmsMonitor.switchCategoryTab(${node.node_id}, ${allValuesTabIdx})">
+                            All Values
+                        </button>
                     </nav>
 
                     <!-- Category tab content for this node -->
@@ -221,46 +222,44 @@ class BMSMonitor {
                                 `).join('')}
                             </div>
                         `).join('')}
+                        <!-- All Values tab pane -->
+                        <div class="tab-pane ${allValuesTabIdx === activeCatIdx ? 'active' : ''}"
+                             data-tab-index="${allValuesTabIdx}" data-node-id="${node.node_id}">
+                            <section class="card values-table-card">
+                                <div class="card-header">
+                                    <h3>All Values</h3>
+                                    <div class="filter-controls">
+                                        <select id="sdo-filter-${node.node_id}"
+                                                onchange="bmsMonitor.updateSDOStatusTab(${node.node_id})">
+                                            <option value="all">All</option>
+                                            <option value="read">Read Only</option>
+                                            <option value="write">Writable</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Name</th>
+                                                <th>Value</th>
+                                                <th>Unit</th>
+                                                <th>Category</th>
+                                                <th>Description</th>
+                                                <th>Last Update</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sdo-status-body-${node.node_id}">
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                        </div>
                     </div>
                 </div>
             `;
-        }).join('') + `
-            <div class="node-tab-pane ${this.activeNodeId === 'all-values' ? 'active' : ''}"
-                 data-node-id="all-values">
-                ${this.nodesInfo.map(node => `
-                    <section class="card values-table-card">
-                        <div class="card-header">
-                            <h3>${this.escapeHtml(node.name)} (Node ${node.node_id}) — All Values</h3>
-                            <div class="filter-controls">
-                                <select id="sdo-filter-${node.node_id}"
-                                        onchange="bmsMonitor.updateSDOStatusTab(${node.node_id})">
-                                    <option value="all">All</option>
-                                    <option value="read">Read Only</option>
-                                    <option value="write">Writable</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="table-container">
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>Value</th>
-                                        <th>Unit</th>
-                                        <th>Category</th>
-                                        <th>Description</th>
-                                        <th>Last Update</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="sdo-status-body-${node.node_id}">
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                `).join('')}
-            </div>
-        `;
+        }).join('');
     }
 
     switchNodeTab(nodeId) {
@@ -268,18 +267,12 @@ class BMSMonitor {
 
         // Update node tab button states
         document.querySelectorAll('.node-tab-button').forEach(btn => {
-            const btnId = btn.dataset.nodeId;
-            btn.classList.toggle('active',
-                btnId === 'all-values' ? nodeId === 'all-values' : parseInt(btnId) === nodeId
-            );
+            btn.classList.toggle('active', parseInt(btn.dataset.nodeId) === nodeId);
         });
 
         // Update node pane visibility
         document.querySelectorAll('.node-tab-pane').forEach(pane => {
-            const paneId = pane.dataset.nodeId;
-            pane.classList.toggle('active',
-                paneId === 'all-values' ? nodeId === 'all-values' : parseInt(paneId) === nodeId
-            );
+            pane.classList.toggle('active', parseInt(pane.dataset.nodeId) === nodeId);
         });
     }
 
