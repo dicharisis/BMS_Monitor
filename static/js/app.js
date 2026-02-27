@@ -192,6 +192,12 @@ class BMSMonitor {
                                 ${tab.tab_label}
                             </button>
                         `).join('')}
+                        <button class="tab-button ${nodeTabs.length === activeCatIdx ? 'active' : ''}"
+                                data-tab-index="${nodeTabs.length}"
+                                data-node-id="${node.node_id}"
+                                onclick="bmsMonitor.switchCategoryTab(${node.node_id}, ${nodeTabs.length})">
+                            SDO Status
+                        </button>
                     </nav>
 
                     <!-- Category tab content for this node -->
@@ -215,6 +221,39 @@ class BMSMonitor {
                                 `).join('')}
                             </div>
                         `).join('')}
+                        <div class="tab-pane ${nodeTabs.length === activeCatIdx ? 'active' : ''}"
+                             data-tab-index="${nodeTabs.length}" data-node-id="${node.node_id}">
+                            <section class="card values-table-card">
+                                <div class="card-header">
+                                    <h3>SDO Status</h3>
+                                    <div class="filter-controls">
+                                        <select id="sdo-filter-${node.node_id}"
+                                                onchange="bmsMonitor.updateSDOStatusTab(${node.node_id})">
+                                            <option value="all">All</option>
+                                            <option value="read">Read Only</option>
+                                            <option value="write">Writable</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Name</th>
+                                                <th>Value</th>
+                                                <th>Unit</th>
+                                                <th>Category</th>
+                                                <th>Description</th>
+                                                <th>Last Update</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sdo-status-body-${node.node_id}">
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                        </div>
                     </div>
                 </div>
             `;
@@ -233,12 +272,6 @@ class BMSMonitor {
         document.querySelectorAll('.node-tab-pane').forEach(pane => {
             pane.classList.toggle('active', parseInt(pane.dataset.nodeId) === nodeId);
         });
-
-        // Update the values table for the active node
-        const nodeData = this.data[nodeId];
-        if (nodeData && nodeData.values) {
-            this.updateValuesTable(nodeId, nodeData.values);
-        }
     }
 
     switchCategoryTab(nodeId, index) {
@@ -274,13 +307,8 @@ class BMSMonitor {
                 const nodeData = data[nodeId];
                 if (nodeData && nodeData.values) {
                     this.updateAllCategories(nodeId, nodeData.values);
+                    this.updateSDOStatusTab(nodeId, nodeData.values);
                 }
-            }
-
-            // Update values table for the active node
-            const activeData = data[this.activeNodeId];
-            if (activeData && activeData.values) {
-                this.updateValuesTable(this.activeNodeId, activeData.values);
             }
         }
     }
@@ -309,16 +337,14 @@ class BMSMonitor {
             this.renderCategoryContent(containerId, nodeId, category, catValues);
         }
 
-        // Update table row if this is the active node
-        if (nodeId === this.activeNodeId) {
-            this.updateTableRow(name, valueData);
+        // Update SDO Status tab row for this node
+        this.updateSDOStatusRow(nodeId, name, valueData);
 
-            // Highlight updated row
-            const row = document.querySelector(`tr[data-name="${name}"]`);
-            if (row) {
-                row.classList.add('value-updated');
-                setTimeout(() => row.classList.remove('value-updated'), 500);
-            }
+        // Highlight updated row in SDO Status tab
+        const row = document.querySelector(`#sdo-status-body-${nodeId} tr[data-name="${name}"]`);
+        if (row) {
+            row.classList.add('value-updated');
+            setTimeout(() => row.classList.remove('value-updated'), 500);
         }
 
         // Update device status in node tab button
@@ -583,12 +609,16 @@ class BMSMonitor {
         });
     }
 
-    // Values Table - shows data for a specific node
-    updateValuesTable(nodeId, values) {
-        const tbody = document.getElementById('valuesTableBody');
-        const filter = document.getElementById('valueFilter').value;
+    // SDO Status Tab - shows all values with status for a specific node
+    updateSDOStatusTab(nodeId, values) {
+        const tbody = document.getElementById(`sdo-status-body-${nodeId}`);
+        if (!tbody) return;
 
-        const filteredValues = Object.entries(values).filter(([_, data]) => {
+        const filterEl = document.getElementById(`sdo-filter-${nodeId}`);
+        const filter = filterEl ? filterEl.value : 'all';
+
+        const vals = values || (this.data[nodeId] && this.data[nodeId].values) || {};
+        const filteredValues = Object.entries(vals).filter(([_, data]) => {
             if (filter === 'read') return data.operation === 'read';
             if (filter === 'write') return data.operation === 'write';
             return true;
@@ -623,11 +653,9 @@ class BMSMonitor {
                     let displayVal, statusBadge;
 
                     if (numBits > 1) {
-                        // Multi-bit: show numeric value
                         displayVal = `${bit.computed_value} (raw: ${bit.bit_value})`;
                         statusBadge = `<span class="status-badge ok">${bit.bit_value}</span>`;
                     } else {
-                        // Single-bit: show ON/OFF
                         const bitActive = bit.bit_value === 1;
                         displayVal = `${bitActive ? 'ON' : 'OFF'} (${bit.computed_value})`;
                         statusBadge = `<span class="status-badge ${bitActive ? 'ok' : 'stale'}">${bitActive ? 'Active' : 'Inactive'}</span>`;
@@ -651,8 +679,8 @@ class BMSMonitor {
         tbody.innerHTML = rows.join('');
     }
 
-    updateTableRow(name, data) {
-        const row = document.querySelector(`tr[data-name="${name}"]`);
+    updateSDOStatusRow(nodeId, name, data) {
+        const row = document.querySelector(`#sdo-status-body-${nodeId} tr[data-name="${name}"]`);
         if (row) {
             const displayValue = data.scaled_value ?? data.value ?? '--';
             const formattedValue = typeof displayValue === 'number'
@@ -732,12 +760,7 @@ class BMSMonitor {
 
     // Event Listeners
     setupEventListeners() {
-        window.filterValues = () => {
-            const nodeData = this.data[this.activeNodeId];
-            if (nodeData && nodeData.values) {
-                this.updateValuesTable(this.activeNodeId, nodeData.values);
-            }
-        };
+        // Per-node SDO Status filters are handled via inline onchange handlers in buildNodeTabUI
     }
 
     sendWriteCommand(nodeId, name, value) {
