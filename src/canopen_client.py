@@ -194,6 +194,7 @@ class CANopenSDOClient(threading.Thread):
                     poll_interval=sdo_config.get('poll_interval', 1.0),
                     log_enabled=sdo_config.get('log_enabled', False),
                     category=sdo_config.get('category', ''),
+                    log_group=sdo_config.get('log_group', ''),
                     data_decompose=decompose_defs,
                 )
 

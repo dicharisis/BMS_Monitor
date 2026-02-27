@@ -74,6 +74,7 @@ class SDOValue:
     read_count: int = 0
     write_count: int = 0
     category: str = ""
+    log_group: str = ""
     data_decompose: List[BitDefinition] = field(default_factory=list)
     decomposed_values: List[DecomposedBitValue] = field(default_factory=list)
 
@@ -98,6 +99,7 @@ class SDOValue:
             "min_value": self.min_value,
             "max_value": self.max_value,
             "category": self.category,
+            "log_group": self.log_group,
         }
         if self.decomposed_values:
             result["decomposed"] = [dv.to_dict() for dv in self.decomposed_values]
@@ -183,10 +185,16 @@ class DataLogger:
         if log_dir and not os.path.exists(log_dir):
             os.makedirs(log_dir)
 
-    def log(self, node_id: int, sdo_value: SDOValue):
-        """Add a log entry to the buffer."""
+    def log(self, node_id: int, sdo_value: SDOValue,
+            timestamp: Optional[datetime] = None):
+        """Add a log entry to the buffer.
+
+        When *timestamp* is provided (e.g. a shared group timestamp) that value
+        is used for all entries produced by this call instead of ``datetime.now()``.
+        """
+        ts = timestamp if timestamp is not None else datetime.now()
         entry = {
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": ts.isoformat(),
             "node_id": node_id,
             "name": sdo_value.name,
             "index": hex(sdo_value.index),
@@ -204,7 +212,7 @@ class DataLogger:
             if sdo_value.decomposed_values:
                 for dv in sdo_value.decomposed_values:
                     bit_entry = {
-                        "timestamp": datetime.now().isoformat(),
+                        "timestamp": ts.isoformat(),
                         "node_id": node_id,
                         "name": f"{sdo_value.name}.{dv.name}",
                         "index": hex(sdo_value.index),
@@ -270,6 +278,16 @@ class DataStore:
         self._logging_enabled = False
         self._log_all_sdo = False
 
+        # Log-group support: values sharing the same log_group are flushed
+        # together with a single shared timestamp once every member of the
+        # group has been updated in the current polling cycle.
+        # _group_members  : group_name -> frozenset of value names
+        # _group_node_ids : group_name -> {value_name: node_id}
+        # _group_buffer   : group_name -> {value_name: SDOValue} (current cycle)
+        self._group_members: Dict[str, set] = {}
+        self._group_node_ids: Dict[str, Dict[str, int]] = {}
+        self._group_buffer: Dict[str, Dict[str, 'SDOValue']] = {}
+
     def configure_logging(self, enabled: bool, file_path: str = "logs/canopen_data.log",
                          format: str = "csv", buffer_size: int = 100,
                          flush_interval: float = 5.0, log_all_sdo: bool = False):
@@ -308,6 +326,16 @@ class DataStore:
             # Initialize history for this value
             history_key = f"{node_id}:{sdo_value.name}"
             self._history[history_key] = deque(maxlen=self._history_max_len)
+
+            # Register in log group if specified
+            if sdo_value.log_group:
+                group = sdo_value.log_group
+                if group not in self._group_members:
+                    self._group_members[group] = set()
+                    self._group_node_ids[group] = {}
+                    self._group_buffer[group] = {}
+                self._group_members[group].add(sdo_value.name)
+                self._group_node_ids[group][sdo_value.name] = node_id
 
     def update_value(self, node_id: int, name: str, value: Any,
                     raw_value: bytes = b'', error: Optional[str] = None):
@@ -351,7 +379,22 @@ class DataStore:
             # Log if enabled: respect log_all_sdo override or per-value log_enabled
             should_log = self._log_all_sdo or sdo_value.log_enabled
             if self._logging_enabled and self._logger and should_log and error is None:
-                self._logger.log(node_id, sdo_value)
+                if sdo_value.log_group:
+                    # Buffer this value; flush the whole group once every member
+                    # has been updated in the current polling cycle.
+                    group = sdo_value.log_group
+                    self._group_buffer[group][sdo_value.name] = sdo_value
+                    if self._group_members[group].issubset(
+                            self._group_buffer[group].keys()):
+                        # All group members ready – log with a single shared ts
+                        shared_ts = datetime.now()
+                        for member_name, member_sv in self._group_buffer[group].items():
+                            member_nid = self._group_node_ids[group][member_name]
+                            self._logger.log(member_nid, member_sv,
+                                             timestamp=shared_ts)
+                        self._group_buffer[group].clear()
+                else:
+                    self._logger.log(node_id, sdo_value)
 
             # Notify subscribers
             for callback in self._subscribers:

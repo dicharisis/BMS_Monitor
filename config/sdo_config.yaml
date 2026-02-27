@@ -163,6 +163,13 @@ nodes:
         max_value: 85
         category: "Cell Monitoring"
 
+      # log_group: optional field that assigns an SDO value to a named group.
+      # All values sharing the same log_group string are held in a buffer until
+      # every member has been updated in the current polling cycle; they are then
+      # written to the log together with a single shared timestamp.  This ensures
+      # that related measurements (e.g. all cell voltages) appear with an
+      # identical timestamp, making it easy to compare them in analysis tools.
+      # Values without log_group are logged immediately as before.
       - name: "cell_voltage_1"
         index: 0x2002
         subindex: 0x01
@@ -176,6 +183,7 @@ nodes:
         min_value: 2500
         max_value: 4200
         category: "Cell Monitoring"
+        log_group: "cell_voltages"
 
       - name: "cell_voltage_2"
         index: 0x2002
@@ -190,6 +198,7 @@ nodes:
         min_value: 2500
         max_value: 4200
         category: "Cell Monitoring"
+        log_group: "cell_voltages"
 
       - name: "cell_voltage_3"
         index: 0x2002
@@ -204,6 +213,7 @@ nodes:
         min_value: 2500
         max_value: 4200
         category: "Cell Monitoring"
+        log_group: "cell_voltages"
 
       - name: "cell_voltage_4"
         index: 0x2002
@@ -218,6 +228,7 @@ nodes:
         min_value: 2500
         max_value: 4200
         category: "Cell Monitoring"
+        log_group: "cell_voltages"
 
       # Status Register with bit decomposition
       - name: "bms_status"
@@ -391,3 +402,6 @@ logging:
   #              log_enabled settings. When false (default), only SDO operations
   #              with log_enabled: true in their sdo_operations entry are logged.
   log_all_sdo: false
+  # log_group (per sdo_operations entry, not here): assign a string label to
+  # group multiple SDO values so they are logged with one shared timestamp.
+  # See the cell_voltages group in sdo_operations above for an example.
