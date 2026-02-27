@@ -291,11 +291,13 @@
   <div class="steps" id="steps-bar">
     <div class="step active" data-step="1"><div class="step-num">1</div><div class="step-label">Upload EDS</div></div>
     <div class="step-line" data-line="1"></div>
-    <div class="step" data-step="2"><div class="step-num">2</div><div class="step-label">Global Settings</div></div>
+    <div class="step" data-step="2"><div class="step-num">2</div><div class="step-label">Load YAML?</div></div>
     <div class="step-line" data-line="2"></div>
-    <div class="step" data-step="3"><div class="step-num">3</div><div class="step-label">Select Operations</div></div>
+    <div class="step" data-step="3"><div class="step-num">3</div><div class="step-label">Global Settings</div></div>
     <div class="step-line" data-line="3"></div>
-    <div class="step" data-step="4"><div class="step-num">4</div><div class="step-label">Configure &amp; Export</div></div>
+    <div class="step" data-step="4"><div class="step-num">4</div><div class="step-label">Select Operations</div></div>
+    <div class="step-line" data-line="4"></div>
+    <div class="step" data-step="5"><div class="step-num">5</div><div class="step-label">Configure &amp; Export</div></div>
   </div>
 
   <!-- ==================================================================
@@ -322,15 +324,60 @@
 
     <div class="btn-group">
       <button class="btn btn-primary" id="btn-1-next" disabled onclick="goStep(2)">
-        Next: Global Settings →
+        Next: Load YAML? →
       </button>
     </div>
   </div>
 
   <!-- ==================================================================
-       STEP 2 – Global Settings
+       STEP 2 – Load existing YAML (optional)
   ================================================================== -->
   <div class="step-panel" id="panel-2">
+    <div class="card">
+      <div class="card-title">Load Existing YAML Configuration</div>
+      <div class="alert alert-info" style="margin-bottom:16px">
+        Optionally load an existing <strong>sdo_config.yaml</strong> to pre-fill settings and
+        operations. This is useful when editing an already-deployed configuration.
+      </div>
+
+      <div style="display:flex;gap:12px;margin-bottom:16px">
+        <div id="card-yaml-skip" onclick="chooseYaml(false)"
+             style="flex:1;background:var(--bg-secondary);border:2px solid var(--accent);border-radius:8px;
+                    padding:20px;cursor:pointer;text-align:center;transition:border-color .15s">
+          <div style="font-size:2rem;margin-bottom:8px">⏭</div>
+          <div style="font-weight:600;margin-bottom:4px">Skip</div>
+          <div style="font-size:0.78rem;color:var(--text-secondary)">Start with default settings</div>
+        </div>
+        <div id="card-yaml-load" onclick="chooseYaml(true)"
+             style="flex:1;background:var(--bg-secondary);border:2px solid var(--border);border-radius:8px;
+                    padding:20px;cursor:pointer;text-align:center;transition:border-color .15s">
+          <div style="font-size:2rem;margin-bottom:8px">📂</div>
+          <div style="font-weight:600;margin-bottom:4px">Load YAML</div>
+          <div style="font-size:0.78rem;color:var(--text-secondary)">Import existing configuration</div>
+        </div>
+      </div>
+
+      <div id="yaml-upload-area" class="hidden">
+        <div class="dropzone" id="yaml-dropzone">
+          <div class="dropzone-icon">📋</div>
+          <div class="dropzone-text" id="yaml-dz-text">Drop your sdo_config.yaml here, or click to browse</div>
+          <div class="dropzone-hint">YAML configuration file (.yaml / .yml)</div>
+        </div>
+        <input type="file" id="yaml-file-input" accept=".yaml,.yml" style="display:none">
+        <div id="yaml-parse-feedback" class="hidden" style="margin-top:12px;"></div>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
+      <button class="btn btn-primary" id="btn-2-next" onclick="goStep(3)">Next: Global Settings →</button>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       STEP 3 – Global Settings
+  ================================================================== -->
+  <div class="step-panel" id="panel-3">
 
     <div class="card">
       <div class="card-title">CAN Interface</div>
@@ -421,15 +468,15 @@
     </div>
 
     <div class="btn-group">
-      <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
-      <button class="btn btn-primary" onclick="goStep(3)">Next: Select Operations →</button>
+      <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
+      <button class="btn btn-primary" onclick="goStep(4)">Next: Select Operations →</button>
     </div>
   </div>
 
   <!-- ==================================================================
-       STEP 3 – Select SDO Operations
+       STEP 4 – Select SDO Operations
   ================================================================== -->
-  <div class="step-panel" id="panel-3">
+  <div class="step-panel" id="panel-4">
     <div class="alert alert-info">
       Expand any object group and tick the parameters you want to monitor or control. Use the filters to narrow down the list.
     </div>
@@ -459,15 +506,15 @@
     <div id="objects-list"></div>
 
     <div class="btn-group">
-      <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
-      <button class="btn btn-primary" onclick="goStep(4)">Next: Configure &amp; Export →</button>
+      <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+      <button class="btn btn-primary" onclick="goStep(5)">Next: Configure &amp; Export →</button>
     </div>
   </div>
 
   <!-- ==================================================================
-       STEP 4 – Configure & Export
+       STEP 5 – Configure & Export
   ================================================================== -->
-  <div class="step-panel" id="panel-4">
+  <div class="step-panel" id="panel-5">
 
     <div class="summary-bar" id="s4-summary"></div>
 
@@ -495,7 +542,7 @@
     </div>
 
     <div class="btn-group">
-      <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+      <button class="btn btn-secondary" onclick="goStep(4)">← Back</button>
       <button class="btn btn-success" onclick="exportYaml()">⬇ Download sdo_config.yaml</button>
     </div>
   </div>
@@ -516,13 +563,16 @@ let _objMap     = {};        // index(int) -> EDS object
 let _subMap     = {};        // "idx:sub" -> EDS subindex record
 let _selected   = new Set(); // "idx:sub" keys of checked subindices
 let _cfg        = {};        // "idx:sub" -> user config object
+let _loadedYaml = null;      // parsed existing YAML config (step 2)
+let _yamlApplied = false;    // true once _loadedYaml has been applied to the form
 
 /* -------------------------------------------------------------------------
    Step navigation
 ------------------------------------------------------------------------- */
 function goStep(n) {
-  if (n === 3) renderObjectList();
-  if (n === 4) renderStep4();
+  if (n === 3 && _loadedYaml && !_yamlApplied) { applyLoadedYaml(); _yamlApplied = true; }
+  if (n === 4) renderObjectList();
+  if (n === 5) renderStep4();
 
   document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
   document.getElementById(`panel-${n}`).classList.add('active');
@@ -623,7 +673,146 @@ function showFeedback(type, html) {
 }
 
 /* -------------------------------------------------------------------------
-   Step 3 – Object list
+   Step 2 – Load existing YAML (optional)
+------------------------------------------------------------------------- */
+function chooseYaml(wantLoad) {
+  const skipCard = document.getElementById('card-yaml-skip');
+  const loadCard = document.getElementById('card-yaml-load');
+  const area     = document.getElementById('yaml-upload-area');
+  const nextBtn  = document.getElementById('btn-2-next');
+
+  if (!wantLoad) {
+    // Skip: clear any previously loaded data, hide upload area
+    _loadedYaml  = null;
+    _yamlApplied = false;
+    _selected.clear();
+    _cfg = {};
+    area.classList.add('hidden');
+    skipCard.style.borderColor = 'var(--accent)';
+    loadCard.style.borderColor = 'var(--border)';
+    nextBtn.disabled = false;
+  } else {
+    // Show upload area; keep Next disabled until file is loaded
+    area.classList.remove('hidden');
+    loadCard.style.borderColor = 'var(--accent)';
+    skipCard.style.borderColor = 'var(--border)';
+    if (!_loadedYaml) nextBtn.disabled = true;
+  }
+}
+
+const yamlDz    = document.getElementById('yaml-dropzone');
+const yamlInput = document.getElementById('yaml-file-input');
+
+yamlDz.addEventListener('click',     () => yamlInput.click());
+yamlDz.addEventListener('dragover',  e  => { e.preventDefault(); yamlDz.classList.add('drag-over'); });
+yamlDz.addEventListener('dragleave', () => yamlDz.classList.remove('drag-over'));
+yamlDz.addEventListener('drop', e => {
+  e.preventDefault(); yamlDz.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) uploadYamlFile(f);
+});
+yamlInput.addEventListener('change', e => { if (e.target.files[0]) uploadYamlFile(e.target.files[0]); });
+
+async function uploadYamlFile(file) {
+  const name = file.name.toLowerCase();
+  if (!name.endsWith('.yaml') && !name.endsWith('.yml')) {
+    showYamlFeedback('danger', 'Please select a valid .yaml or .yml file.');
+    return;
+  }
+  document.getElementById('yaml-dz-text').textContent = file.name;
+  document.getElementById('btn-2-next').disabled = true;
+  showYamlFeedback('info', '<span class="spinner"></span> Parsing YAML file…');
+
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await fetch('/api/parse-yaml', { method: 'POST', body: fd });
+    if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Parse failed'); }
+    _loadedYaml  = await r.json();
+    _yamlApplied = false;  // reset so it gets applied when reaching step 3
+    showYamlFeedback('success', '✓ YAML loaded — settings and operations will be pre-filled.');
+    document.getElementById('btn-2-next').disabled = false;
+  } catch (err) {
+    showYamlFeedback('danger', `Error: ${esc(err.message)}`);
+    _loadedYaml = null;
+    document.getElementById('btn-2-next').disabled = true;
+  }
+}
+
+function showYamlFeedback(type, html) {
+  const el = document.getElementById('yaml-parse-feedback');
+  el.className = `alert alert-${type}`;
+  el.innerHTML  = html;
+  el.classList.remove('hidden');
+}
+
+function applyLoadedYaml() {
+  if (!_loadedYaml) return;
+  const cfg = _loadedYaml;
+
+  // ---- CAN interface ----
+  const ci = cfg.can_interface || {};
+  if (ci.interface !== undefined) { const el = document.getElementById('g-iface');    if (el) el.value = ci.interface; }
+  if (ci.channel   !== undefined) { const el = document.getElementById('g-channel');  if (el) el.value = ci.channel; }
+  if (ci.bitrate   !== undefined) { const el = document.getElementById('g-bitrate');  if (el) el.value = String(ci.bitrate); }
+  if (cfg.min_sdo_interval !== undefined) { const el = document.getElementById('g-interval'); if (el) el.value = cfg.min_sdo_interval; }
+
+  // ---- Node config (first node) ----
+  const node = (cfg.nodes || [])[0];
+  if (node) {
+    [['g-nodeid', node.node_id], ['g-nodename', node.name],
+     ['g-devcat', node.device_category], ['g-timeout', node.sdo_timeout]
+    ].forEach(([id, val]) => {
+      if (val !== undefined && val !== null) { const el = document.getElementById(id); if (el) el.value = val; }
+    });
+
+    // ---- Pre-select operations that exist in the EDS ----
+    _selected.clear();
+    _cfg = {};
+    (node.sdo_operations || []).forEach(op => {
+      const idx = op.index;
+      const sub = op.subindex;
+      if (idx === undefined || sub === undefined) return;
+      const key = `${idx}:${sub}`;
+      if (!_subMap[key]) return;
+      const { obj, sub: subRec } = _subMap[key];
+      _selected.add(key);
+      _cfg[key] = {
+        obj, sub: subRec,
+        name:          op.name          || snakeCase(subRec.name),
+        operation:     op.operation     || (subRec.access === 'write' ? 'write' : 'read'),
+        poll_interval: op.poll_interval != null ? op.poll_interval : 1.0,
+        default_value: op.default_value != null ? op.default_value : (subRec.default_value ?? 0),
+        category:      op.category      || guessCategory(obj.index),
+        unit:          op.unit          || '',
+        scale:         op.scale         != null ? op.scale      : null,
+        min_value:     op.min_value     != null ? op.min_value  : null,
+        max_value:     op.max_value     != null ? op.max_value  : null,
+        log_enabled:   op.log_enabled   !== undefined ? op.log_enabled : true,
+        log_group:     op.log_group     || '',
+        data_decompose: (op.data_decompose || []).map(bd => ({
+          bit:         bd.bit         ?? 0,
+          num_bits:    bd.num_bits    ?? 1,
+          name:        bd.name        ?? '',
+          description: bd.description ?? '',
+          values:      { '0': bd.values?.[0] ?? 0, '1': bd.values?.[1] ?? 1 },
+          factor:      bd.factor      != null ? bd.factor : 1.0,
+        })),
+      };
+    });
+  }
+
+  // ---- Logging ----
+  const lg = cfg.logging || {};
+  if (lg.enabled      !== undefined) { const el = document.getElementById('g-log-en');    if (el) el.checked = lg.enabled; }
+  if (lg.file_path    !== undefined) { const el = document.getElementById('g-log-path');  if (el) el.value   = lg.file_path; }
+  if (lg.format       !== undefined) { const el = document.getElementById('g-log-fmt');   if (el) el.value   = lg.format; }
+  if (lg.buffer_size  !== undefined) { const el = document.getElementById('g-log-buf');   if (el) el.value   = lg.buffer_size; }
+  if (lg.flush_interval !== undefined) { const el = document.getElementById('g-log-flush'); if (el) el.value = lg.flush_interval; }
+}
+
+/* -------------------------------------------------------------------------
+   Step 4 – Object list (was Step 3)
 ------------------------------------------------------------------------- */
 function renderObjectList() {
   const list = document.getElementById('objects-list');
@@ -773,7 +962,7 @@ function renderStep4() {
   const list = document.getElementById('ops-list');
   list.innerHTML = '';
   if (_selected.size === 0) {
-    list.innerHTML = '<div class="alert alert-warning">No operations selected. Go back to Step 3 and check some parameters.</div>';
+    list.innerHTML = '<div class="alert alert-warning">No operations selected. Go back to Step 4 and check some parameters.</div>';
     return;
   }
 
