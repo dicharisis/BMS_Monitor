@@ -146,13 +146,19 @@ class CANopenSDOClient(threading.Thread):
 
         # Configure logging
         log_config = self._config.get('logging', {})
+        log_all_sdo = log_config.get('log_all_sdo', False)
         self.store.configure_logging(
             enabled=log_config.get('enabled', True),
             file_path=log_config.get('file_path', 'logs/canopen_data.log'),
             format=log_config.get('format', 'csv'),
             buffer_size=log_config.get('buffer_size', 100),
-            flush_interval=log_config.get('flush_interval', 5.0)
+            flush_interval=log_config.get('flush_interval', 5.0),
+            log_all_sdo=log_all_sdo,
         )
+        if log_all_sdo:
+            logger.info("SDO logging: ALL operations will be logged (log_all_sdo=true)")
+        else:
+            logger.info("SDO logging: only operations with log_enabled: true will be logged")
 
         # Set up nodes and SDO values
         for node_config in self._config.get('nodes', []):

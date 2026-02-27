@@ -387,3 +387,7 @@ logging:
   format: "csv"  # csv or json
   buffer_size: 100
   flush_interval: 5.0  # seconds
+  # log_all_sdo: when true, logs every SDO operation regardless of individual
+  #              log_enabled settings. When false (default), only SDO operations
+  #              with log_enabled: true in their sdo_operations entry are logged.
+  log_all_sdo: false
