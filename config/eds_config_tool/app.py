@@ -93,6 +93,32 @@ async def parse_eds_endpoint(file: UploadFile = File(...)) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# YAML parsing endpoint
+# ---------------------------------------------------------------------------
+
+@app.post("/api/parse-yaml")
+async def parse_yaml_endpoint(file: UploadFile = File(...)) -> dict:
+    """Upload an existing sdo_config.yaml and receive its contents as JSON."""
+    fname = (file.filename or "").lower()
+    if not (fname.endswith(".yaml") or fname.endswith(".yml")):
+        raise HTTPException(status_code=400, detail="File must have a .yaml or .yml extension.")
+
+    raw = await file.read()
+    try:
+        text = raw.decode("utf-8", errors="replace")
+        config = yaml.safe_load(text)
+        if not isinstance(config, dict):
+            raise ValueError("YAML root must be a mapping.")
+        return config
+    except yaml.YAMLError as exc:
+        raise HTTPException(status_code=400, detail=f"YAML parse error: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Unexpected error: {exc}") from exc
+
+
+# ---------------------------------------------------------------------------
 # Pydantic models – mirror of sdo_config.yaml schema
 # ---------------------------------------------------------------------------
 
