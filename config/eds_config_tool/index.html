@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EDS Config Tool – BMS Monitor</title>
+  <style>
+    /* -----------------------------------------------------------------------
+       Dark industrial theme – consistent with BMS Monitor
+    ----------------------------------------------------------------------- */
+    :root {
+      --bg-primary:    #111214;
+      --bg-secondary:  #1a1c20;
+      --bg-card:       #1e2024;
+      --bg-input:      #252830;
+      --text-primary:  #d4d7dc;
+      --text-secondary:#8b919a;
+      --text-muted:    #5a6270;
+      --accent:        #3d8bcc;
+      --accent-hover:  #4a9fe0;
+      --success:       #2ecc40;
+      --warning:       #e6a817;
+      --danger:        #d63031;
+      --border:        #2a2d35;
+      --border-light:  #353840;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    /* Header */
+    .header {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-icon { font-size: 1.4rem; }
+    .header-title  { font-size: 1.1rem; font-weight: 600; }
+    .header-sub    { font-size: 0.75rem; color: var(--text-secondary); margin-top: 1px; }
+
+    /* Layout */
+    .container { max-width: 1080px; margin: 0 auto; padding: 24px 16px 60px; }
+
+    /* Step progress */
+    .steps {
+      display: flex;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-num {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: all .2s;
+    }
+    .step-label { font-size: 0.78rem; color: var(--text-secondary); white-space: nowrap; }
+    .step.active .step-num  { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .step.active .step-label{ color: var(--text-primary); font-weight: 500; }
+    .step.done  .step-num   { border-color: var(--success); background: var(--success); color: #fff; }
+    .step.done  .step-label { color: var(--text-secondary); }
+    .step-line  { flex: 1; height: 2px; background: var(--border); margin: 0 6px; min-width: 20px; }
+    .step-line.done { background: var(--success); }
+
+    /* Cards */
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; }
+    .card-title {
+      font-size: 0.95rem; font-weight: 600;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 4px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    label.field-label {
+      font-size: 0.72rem; font-weight: 600; letter-spacing: .05em;
+      text-transform: uppercase; color: var(--text-secondary);
+    }
+    input[type=text], input[type=number], select, textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-primary);
+      padding: 7px 10px;
+      font-size: 0.88rem;
+      width: 100%;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    select option { background: var(--bg-input); }
+    input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+    .check-row { display: flex; align-items: center; gap: 8px; }
+    .check-row label { font-size: 0.88rem; color: var(--text-primary); cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+    /* Buttons */
+    .btn {
+      padding: 8px 18px; border: none; border-radius: 4px;
+      font-size: 0.88rem; font-weight: 500; cursor: pointer;
+      transition: background .15s, border-color .15s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary   { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); }
+    .btn-success   { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #27ae35; }
+    .btn-danger    { background: var(--danger); color: #fff; }
+    .btn-danger:hover  { background: #c0392b; }
+    .btn-sm { padding: 4px 10px; font-size: 0.78rem; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-group { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; }
+
+    /* Alerts */
+    .alert { padding: 10px 14px; border-radius: 4px; font-size: 0.85rem; margin-bottom: 12px; }
+    .alert-info    { background: rgba(61,139,204,.1);  border: 1px solid rgba(61,139,204,.3);  color: #7ab8e8; }
+    .alert-success { background: rgba(46,204,64,.1);   border: 1px solid rgba(46,204,64,.3);   color: #5dd46d; }
+    .alert-warning { background: rgba(230,168,23,.1);  border: 1px solid rgba(230,168,23,.3);  color: #e6c850; }
+    .alert-danger  { background: rgba(214,48,49,.1);   border: 1px solid rgba(214,48,49,.3);   color: #e87979; }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2px dashed var(--border-light);
+      border-radius: 8px; padding: 48px 24px;
+      text-align: center; cursor: pointer;
+      background: var(--bg-secondary);
+      transition: all .2s;
+    }
+    .dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: rgba(61,139,204,.04); }
+    .dropzone-icon { font-size: 2.6rem; margin-bottom: 10px; }
+    .dropzone-text { font-size: 1rem; }
+    .dropzone-hint { font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; }
+
+    /* Device info */
+    .device-banner {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 4px;
+      padding: 12px 16px;
+      margin-top: 14px;
+    }
+    .device-banner-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary); margin-bottom: 8px; }
+    .device-banner-grid  { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+    .di-key   { font-size: 0.72rem; color: var(--text-muted); }
+    .di-value { font-size: 0.9rem;  font-weight: 500; }
+
+    /* Object list */
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .filter-bar input  { flex: 1; min-width: 150px; }
+    .filter-bar select { min-width: 160px; }
+
+    .select-all-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 0; margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .select-all-bar .sel-label { font-size: 0.85rem; color: var(--text-primary); cursor: pointer; }
+    .sel-count { margin-left: auto; font-size: 0.78rem; color: var(--text-secondary); }
+    .sel-count span { color: var(--accent); font-weight: 600; }
+
+    .object-item { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; overflow: hidden; background: var(--bg-secondary); }
+    .object-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; cursor: pointer;
+      transition: background .12s;
+    }
+    .object-header:hover { background: rgba(255,255,255,.025); }
+    .obj-index { font-family: monospace; font-size: 0.82rem; color: var(--accent); font-weight: 700; min-width: 58px; }
+    .obj-name  { font-size: 0.88rem; flex: 1; }
+    .obj-badge { font-size: 0.68rem; padding: 2px 7px; border-radius: 10px; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border); }
+    .obj-count { font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+    .chevron   { font-size: 0.7rem; color: var(--text-muted); transition: transform .15s; }
+    .chevron.open { transform: rotate(180deg); }
+
+    .subindex-list { border-top: 1px solid var(--border); display: none; }
+    .subindex-list.open { display: block; }
+
+    .sub-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 12px 7px 28px;
+      border-bottom: 1px solid var(--border);
+      transition: background .1s;
+    }
+    .sub-item:last-child { border-bottom: none; }
+    .sub-item:hover { background: rgba(255,255,255,.018); }
+    .sub-idx   { font-family: monospace; font-size: 0.78rem; color: var(--text-muted); min-width: 38px; }
+    .sub-name  { font-size: 0.85rem; flex: 1; }
+    .sub-dtype { font-family: monospace; font-size: 0.73rem; color: var(--accent); }
+    .sub-access { font-size: 0.68rem; padding: 2px 7px; border-radius: 10px; }
+    .sub-access.read      { background: rgba(46,204,64,.1);   color: var(--success); border: 1px solid rgba(46,204,64,.2); }
+    .sub-access.write     { background: rgba(230,168,23,.1);  color: var(--warning); border: 1px solid rgba(230,168,23,.2); }
+    .sub-access.readwrite { background: rgba(61,139,204,.1);  color: var(--accent);  border: 1px solid rgba(61,139,204,.2); }
+
+    /* Step 4 – operation config */
+    .summary-bar { display: flex; gap: 20px; flex-wrap: wrap; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; margin-bottom: 14px; }
+    .sum-item { display: flex; flex-direction: column; gap: 2px; }
+    .sum-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .sum-value { font-size: 1.05rem; font-weight: 600; }
+    .sum-value.accent  { color: var(--accent); }
+    .sum-value.success { color: var(--success); }
+
+    .op-item { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; overflow: hidden; }
+    .op-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; cursor: pointer;
+      background: var(--bg-secondary);
+      transition: background .12s;
+    }
+    .op-header:hover { background: rgba(255,255,255,.025); }
+    .op-badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 3px; font-weight: 700; text-transform: uppercase; }
+    .op-badge.read  { background: rgba(46,204,64,.15);  color: var(--success); }
+    .op-badge.write { background: rgba(230,168,23,.15); color: var(--warning); }
+    .op-ref  { font-family: monospace; font-size: 0.82rem; color: var(--accent); }
+    .op-name { flex: 1; font-size: 0.88rem; }
+    .op-sub-label { font-size: 0.75rem; color: var(--text-secondary); }
+
+    .op-body { padding: 14px; background: var(--bg-card); display: none; }
+    .op-body.open { display: block; }
+
+    /* Bit decompose */
+    .decompose-section { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .decompose-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .decompose-hdr-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-secondary); }
+    .bit-item { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; margin-bottom: 6px; }
+    .bit-item-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 0.82rem; font-weight: 500; }
+
+    /* YAML preview */
+    .yaml-box {
+      background: #0d0f11; border: 1px solid var(--border); border-radius: 6px;
+      padding: 16px; font-family: 'Courier New', monospace;
+      font-size: 0.8rem; line-height: 1.65; color: #c8d3d5;
+      white-space: pre; overflow: auto; max-height: 520px;
+    }
+
+    /* Misc */
+    .hidden { display: none !important; }
+    .step-panel { display: none; }
+    .step-panel.active { display: block; }
+    .spinner {
+      display: inline-block; width: 15px; height: 15px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .55s linear infinite; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .tag { display: inline-block; font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; }
+    .tag-count { background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+<!-- ======================================================================
+     HEADER
+====================================================================== -->
+<header class="header">
+  <div class="header-icon">⚙️</div>
+  <div>
+    <div class="header-title">EDS Config Tool</div>
+    <div class="header-sub">Generate sdo_config.yaml from a CANopen EDS file</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Step indicator -->
+  <div class="steps" id="steps-bar">
+    <div class="step active" data-step="1"><div class="step-num">1</div><div class="step-label">Upload EDS</div></div>
+    <div class="step-line" data-line="1"></div>
+    <div class="step" data-step="2"><div class="step-num">2</div><div class="step-label">Global Settings</div></div>
+    <div class="step-line" data-line="2"></div>
+    <div class="step" data-step="3"><div class="step-num">3</div><div class="step-label">Select Operations</div></div>
+    <div class="step-line" data-line="3"></div>
+    <div class="step" data-step="4"><div class="step-num">4</div><div class="step-label">Configure &amp; Export</div></div>
+  </div>
+
+  <!-- ==================================================================
+       STEP 1 – Upload EDS
+  ================================================================== -->
+  <div class="step-panel active" id="panel-1">
+    <div class="card">
+      <div class="card-title">Upload EDS File</div>
+
+      <div class="dropzone" id="dropzone">
+        <div class="dropzone-icon">📄</div>
+        <div class="dropzone-text" id="dz-text">Drop your .eds file here, or click to browse</div>
+        <div class="dropzone-hint">CANopen Electronic Data Sheet (.eds)</div>
+      </div>
+      <input type="file" id="file-input" accept=".eds" style="display:none">
+
+      <div id="parse-feedback" class="hidden" style="margin-top:12px;"></div>
+
+      <div id="device-banner" class="device-banner hidden">
+        <div class="device-banner-title">Detected Device</div>
+        <div class="device-banner-grid" id="device-banner-grid"></div>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" id="btn-1-next" disabled onclick="goStep(2)">
+        Next: Global Settings →
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       STEP 2 – Global Settings
+  ================================================================== -->
+  <div class="step-panel" id="panel-2">
+
+    <div class="card">
+      <div class="card-title">CAN Interface</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="field-label">Interface Type</label>
+          <select id="g-iface">
+            <option value="pcan">PCAN (Peak)</option>
+            <option value="socketcan">SocketCAN (Linux)</option>
+            <option value="vector">Vector</option>
+            <option value="kvaser">Kvaser</option>
+            <option value="slcan">SLCAN</option>
+            <option value="ixxat">IXXAT</option>
+            <option value="virtual">Virtual (test)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Channel</label>
+          <input type="text" id="g-channel" value="PCAN_USBBUS1" placeholder="e.g. PCAN_USBBUS1, can0">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Bitrate</label>
+          <select id="g-bitrate">
+            <option value="125000">125 kbps</option>
+            <option value="250000">250 kbps</option>
+            <option value="500000" selected>500 kbps</option>
+            <option value="1000000">1 Mbps</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Min SDO Interval (s)</label>
+          <input type="number" id="g-interval" value="0.015" step="0.001" min="0.001" max="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Node Configuration</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="field-label">Node ID (1–127)</label>
+          <input type="number" id="g-nodeid" value="1" min="1" max="127">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Node Name</label>
+          <input type="text" id="g-nodename" value="BMS_Controller">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Device Category</label>
+          <input type="text" id="g-devcat" value="Battery Management System">
+        </div>
+        <div class="form-group">
+          <label class="field-label">SDO Timeout (s)</label>
+          <input type="number" id="g-timeout" value="1.0" step="0.1" min="0.1" max="30">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Logging</div>
+      <div class="form-grid">
+        <div class="form-group" style="grid-column:1/-1;">
+          <div class="check-row">
+            <input type="checkbox" id="g-log-en" checked>
+            <label for="g-log-en">Enable logging to file</label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="field-label">File Path</label>
+          <input type="text" id="g-log-path" value="logs/canopen_data.log">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Format</label>
+          <select id="g-log-fmt">
+            <option value="csv" selected>CSV</option>
+            <option value="json">JSON</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="field-label">Buffer Size (entries)</label>
+          <input type="number" id="g-log-buf" value="100" min="1" max="10000">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Flush Interval (s)</label>
+          <input type="number" id="g-log-flush" value="5.0" step="0.5" min="0.5">
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
+      <button class="btn btn-primary" onclick="goStep(3)">Next: Select Operations →</button>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       STEP 3 – Select SDO Operations
+  ================================================================== -->
+  <div class="step-panel" id="panel-3">
+    <div class="alert alert-info">
+      Expand any object group and tick the parameters you want to monitor or control. Use the filters to narrow down the list.
+    </div>
+
+    <div class="filter-bar">
+      <input type="text"  id="f-text"   placeholder="Filter by name or index…" oninput="applyFilter()">
+      <select             id="f-access" onchange="applyFilter()">
+        <option value="">All Access Types</option>
+        <option value="read">Read-only</option>
+        <option value="write">Write-only</option>
+        <option value="readwrite">Read / Write</option>
+      </select>
+      <select             id="f-range"  onchange="applyFilter()">
+        <option value="">All Index Ranges</option>
+        <option value="comm">0x1000–0x1FFF  Communication</option>
+        <option value="mfr">0x2000–0x5FFF  Manufacturer</option>
+        <option value="prof">0x6000–0x9FFF  Profile</option>
+      </select>
+    </div>
+
+    <div class="select-all-bar">
+      <input type="checkbox" id="chk-all" onchange="selectAll(this.checked)">
+      <label class="sel-label" for="chk-all">Select / deselect all visible</label>
+      <div class="sel-count"><span id="sel-num">0</span> selected</div>
+    </div>
+
+    <div id="objects-list"></div>
+
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
+      <button class="btn btn-primary" onclick="goStep(4)">Next: Configure &amp; Export →</button>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       STEP 4 – Configure & Export
+  ================================================================== -->
+  <div class="step-panel" id="panel-4">
+
+    <div class="summary-bar" id="s4-summary"></div>
+
+    <!-- Per-operation config -->
+    <div class="card">
+      <div class="card-title">
+        SDO Operations
+        <span class="tag tag-count" id="s4-count"></span>
+      </div>
+      <div id="ops-list"></div>
+    </div>
+
+    <!-- YAML preview + export -->
+    <div class="card">
+      <div class="card-title">
+        YAML Preview
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary btn-sm" onclick="refreshYaml()">↻ Refresh</button>
+          <button class="btn btn-secondary btn-sm" onclick="copyYaml()">Copy</button>
+          <button class="btn btn-success btn-sm" onclick="exportYaml()">⬇ Export YAML</button>
+        </div>
+      </div>
+      <div id="yaml-spinner" class="hidden alert alert-info"><span class="spinner"></span> Generating…</div>
+      <div class="yaml-box" id="yaml-box">Click "Refresh" or "Export YAML" to generate the configuration.</div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+      <button class="btn btn-success" onclick="exportYaml()">⬇ Download sdo_config.yaml</button>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- ======================================================================
+     JAVASCRIPT
+====================================================================== -->
+<script>
+'use strict';
+
+/* -------------------------------------------------------------------------
+   State
+------------------------------------------------------------------------- */
+let _eds        = null;      // full parsed EDS response
+let _objMap     = {};        // index(int) -> EDS object
+let _subMap     = {};        // "idx:sub" -> EDS subindex record
+let _selected   = new Set(); // "idx:sub" keys of checked subindices
+let _cfg        = {};        // "idx:sub" -> user config object
+
+/* -------------------------------------------------------------------------
+   Step navigation
+------------------------------------------------------------------------- */
+function goStep(n) {
+  if (n === 3) renderObjectList();
+  if (n === 4) renderStep4();
+
+  document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${n}`).classList.add('active');
+
+  document.querySelectorAll('[data-step]').forEach(el => {
+    const s = +el.dataset.step;
+    el.classList.remove('active', 'done');
+    if (s === n) el.classList.add('active');
+    else if (s < n) el.classList.add('done');
+  });
+  document.querySelectorAll('[data-line]').forEach(el => {
+    el.classList.toggle('done', +el.dataset.line < n);
+  });
+}
+
+/* -------------------------------------------------------------------------
+   Step 1 – Upload & parse
+------------------------------------------------------------------------- */
+const dz     = document.getElementById('dropzone');
+const fInput = document.getElementById('file-input');
+
+dz.addEventListener('click',     () => fInput.click());
+dz.addEventListener('dragover',  e  => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) uploadFile(f);
+});
+fInput.addEventListener('change', e => { if (e.target.files[0]) uploadFile(e.target.files[0]); });
+
+async function uploadFile(file) {
+  if (!file.name.toLowerCase().endsWith('.eds')) {
+    showFeedback('danger', 'Please select a valid .eds file.');
+    return;
+  }
+  document.getElementById('dz-text').textContent = file.name;
+  document.getElementById('device-banner').classList.add('hidden');
+  document.getElementById('btn-1-next').disabled = true;
+  showFeedback('info', '<span class="spinner"></span> Parsing EDS file…');
+
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await fetch('/api/parse-eds', { method: 'POST', body: fd });
+    if (!r.ok) { const e = await r.json(); throw new Error(e.detail || 'Parse failed'); }
+    _eds = await r.json();
+    onParseSuccess();
+  } catch (err) {
+    showFeedback('danger', `Error: ${esc(err.message)}`);
+  }
+}
+
+function onParseSuccess() {
+  const objs  = _eds.objects || [];
+  const nSubs = objs.reduce((s, o) => s + o.subindices.length, 0);
+
+  // Build fast-lookup maps
+  _objMap = {}; _subMap = {};
+  objs.forEach(o => {
+    _objMap[o.index] = o;
+    o.subindices.forEach(s => { _subMap[`${o.index}:${s.subindex}`] = { obj: o, sub: s }; });
+  });
+
+  // Pre-fill node name from device info
+  const di = _eds.device_info || {};
+  const pn = di.ProductName || di.productname || '';
+  if (pn) {
+    const nn = document.getElementById('g-nodename');
+    if (nn.value === 'BMS_Controller') nn.value = snakeCase(pn);
+    const dc = document.getElementById('g-devcat');
+    if (dc.value === 'Battery Management System') dc.value = pn;
+  }
+
+  // Device banner
+  const items = [];
+  if (di.VendorName  || di.vendorname)  items.push(['Vendor',  di.VendorName  || di.vendorname]);
+  if (di.ProductName || di.productname) items.push(['Product', di.ProductName || di.productname]);
+  const fi = _eds.file_info || {};
+  if (fi.FileName    || fi.filename)    items.push(['File',    fi.FileName    || fi.filename]);
+  if (fi.CreationDate|| fi.creationdate)items.push(['Created', fi.CreationDate|| fi.creationdate]);
+
+  document.getElementById('device-banner-grid').innerHTML = items.map(([k, v]) =>
+    `<div><div class="di-key">${k}</div><div class="di-value">${esc(v)}</div></div>`
+  ).join('');
+  document.getElementById('device-banner').classList.remove('hidden');
+
+  showFeedback('success',
+    `✓ Parsed successfully — ${objs.length} objects, ${nSubs} parameters found.`);
+  document.getElementById('btn-1-next').disabled = false;
+}
+
+function showFeedback(type, html) {
+  const el = document.getElementById('parse-feedback');
+  el.className = `alert alert-${type}`;
+  el.innerHTML  = html;
+  el.classList.remove('hidden');
+}
+
+/* -------------------------------------------------------------------------
+   Step 3 – Object list
+------------------------------------------------------------------------- */
+function renderObjectList() {
+  const list = document.getElementById('objects-list');
+  list.innerHTML = '';
+  (_eds?.objects || []).forEach(obj => list.appendChild(buildObjEl(obj)));
+  updateSelCount();
+}
+
+function buildObjEl(obj) {
+  const wrap = document.createElement('div');
+  wrap.className = 'object-item';
+  wrap.dataset.idx   = obj.index;
+  wrap.dataset.name  = obj.name.toLowerCase();
+  wrap.dataset.range = obj.index < 0x2000 ? 'comm' : obj.index < 0x6000 ? 'mfr' : 'prof';
+
+  const hdr = document.createElement('div');
+  hdr.className = 'object-header';
+  hdr.innerHTML = `
+    <div class="obj-index">${obj.index_hex}</div>
+    <div class="obj-name">${esc(obj.name)}</div>
+    <div class="obj-badge">${obj.object_type}</div>
+    <div class="obj-count">${obj.subindices.length} param${obj.subindices.length !== 1 ? 's' : ''}</div>
+    <div class="chevron" id="chev-${obj.index}">▼</div>`;
+  hdr.addEventListener('click', () => toggleObjExpand(obj.index));
+
+  const subsDiv = document.createElement('div');
+  subsDiv.className = 'subindex-list';
+  subsDiv.id = `subs-${obj.index}`;
+  obj.subindices.forEach(sub => subsDiv.appendChild(buildSubEl(obj, sub)));
+
+  wrap.appendChild(hdr);
+  wrap.appendChild(subsDiv);
+  return wrap;
+}
+
+function buildSubEl(obj, sub) {
+  const key  = `${obj.index}:${sub.subindex}`;
+  const div  = document.createElement('div');
+  div.className = 'sub-item';
+  div.id = `si-${key}`;
+  div.dataset.access = sub.access;
+  div.dataset.name   = sub.name.toLowerCase();
+
+  const chk = document.createElement('input');
+  chk.type    = 'checkbox';
+  chk.id      = `chk-${key}`;
+  chk.checked = _selected.has(key);
+  chk.addEventListener('change', () => toggleSub(key, chk.checked, obj, sub));
+
+  div.appendChild(chk);
+  div.insertAdjacentHTML('beforeend', `
+    <div class="sub-idx">${sub.subindex_hex}</div>
+    <div class="sub-name">${esc(sub.name)}</div>
+    <div class="sub-dtype">${sub.data_type}[${sub.size}]</div>
+    <div class="sub-access ${sub.access}">${sub.access}</div>`);
+  return div;
+}
+
+function toggleObjExpand(index) {
+  const subs = document.getElementById(`subs-${index}`);
+  const chev = document.getElementById(`chev-${index}`);
+  if (!subs) return;
+  const open = subs.classList.toggle('open');
+  chev.classList.toggle('open', open);
+}
+
+function toggleSub(key, checked, obj, sub) {
+  if (checked) {
+    _selected.add(key);
+    if (!_cfg[key]) initCfg(key, obj, sub);
+  } else {
+    _selected.delete(key);
+  }
+  updateSelCount();
+}
+
+function initCfg(key, obj, sub) {
+  const isRO = sub.access === 'read';
+  const isWO = sub.access === 'write';
+  _cfg[key] = {
+    obj, sub,
+    name:          snakeCase(sub.name),
+    operation:     isWO ? 'write' : 'read',
+    poll_interval: 1.0,
+    default_value: sub.default_value ?? 0,
+    category:      guessCategory(obj.index),
+    unit:          '',
+    scale:         null,
+    min_value:     null,
+    max_value:     null,
+    log_enabled:   true,
+    data_decompose:[],
+  };
+}
+
+function selectAll(checked) {
+  document.querySelectorAll('.sub-item:not([style*="display: none"])').forEach(el => {
+    const chk = el.querySelector('input[type=checkbox]');
+    if (chk && chk.checked !== checked) chk.click();
+  });
+}
+
+function updateSelCount() {
+  document.getElementById('sel-num').textContent = _selected.size;
+}
+
+function applyFilter() {
+  const txt    = document.getElementById('f-text').value.toLowerCase();
+  const access = document.getElementById('f-access').value;
+  const range  = document.getElementById('f-range').value;
+
+  document.querySelectorAll('.object-item').forEach(objEl => {
+    const objName  = objEl.dataset.name;
+    const objRange = objEl.dataset.range;
+    let   show     = true;
+    if (range && objRange !== range) show = false;
+
+    let anySubVis = false;
+    objEl.querySelectorAll('.sub-item').forEach(subEl => {
+      let vis = true;
+      if (access && subEl.dataset.access !== access) vis = false;
+      if (txt && !subEl.dataset.name.includes(txt) && !objName.includes(txt)
+          && !objEl.dataset.idx.toString().includes(txt)) vis = false;
+      subEl.style.display = vis ? '' : 'none';
+      if (vis) anySubVis = true;
+    });
+
+    objEl.style.display = (show && anySubVis) ? '' : 'none';
+  });
+}
+
+/* -------------------------------------------------------------------------
+   Step 4 – configure + export
+------------------------------------------------------------------------- */
+function renderStep4() {
+  // Summary bar
+  document.getElementById('s4-summary').innerHTML = `
+    <div class="sum-item"><div class="sum-label">Node ID</div><div class="sum-value accent">${v('g-nodeid')}</div></div>
+    <div class="sum-item"><div class="sum-label">Node Name</div><div class="sum-value">${esc(v('g-nodename'))}</div></div>
+    <div class="sum-item"><div class="sum-label">Operations</div><div class="sum-value success">${_selected.size}</div></div>
+    <div class="sum-item"><div class="sum-label">Interface</div><div class="sum-value">${v('g-iface')} · ${v('g-channel')}</div></div>
+    <div class="sum-item"><div class="sum-label">Bitrate</div><div class="sum-value">${(+v('g-bitrate')/1000).toFixed(0)} kbps</div></div>`;
+
+  document.getElementById('s4-count').textContent = `${_selected.size} operations`;
+
+  const list = document.getElementById('ops-list');
+  list.innerHTML = '';
+  if (_selected.size === 0) {
+    list.innerHTML = '<div class="alert alert-warning">No operations selected. Go back to Step 3 and check some parameters.</div>';
+    return;
+  }
+
+  _selected.forEach(key => {
+    const c = _cfg[key];
+    if (!c) return;
+    list.appendChild(buildOpEl(key, c));
+  });
+}
+
+function buildOpEl(key, c) {
+  const wrap  = document.createElement('div');
+  wrap.className = 'op-item';
+  const esc_key = key.replace(/:/g, '_');
+  const isInt = !['float32', 'float64', 'string'].includes(c.sub.data_type);
+
+  wrap.innerHTML = `
+    <div class="op-header" onclick="toggleOpBody('${key}')">
+      <span class="op-badge ${c.operation}" id="badge-${esc_key}">${c.operation}</span>
+      <span class="op-ref">${c.obj.index_hex}:${c.sub.subindex_hex}</span>
+      <span class="op-name" id="opname-${esc_key}">${esc(c.name)}</span>
+      <span class="op-sub-label">${c.sub.data_type} · ${esc(c.sub.name)}</span>
+      <span class="chevron" id="chev4-${esc_key}">▼</span>
+    </div>
+    <div class="op-body" id="opbody-${esc_key}">
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label class="field-label">Name</label>
+          <input type="text" id="on-name-${esc_key}" value="${esc(c.name)}"
+                 oninput="setCfg('${key}','name',this.value);upd('opname-${esc_key}',this.value)">
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">Operation</label>
+          <select id="on-op-${esc_key}" onchange="setCfg('${key}','operation',this.value);syncOpUI('${key}','${esc_key}')">
+            <option value="read"  ${c.operation==='read'  ? 'selected':''}>Read</option>
+            <option value="write" ${c.operation==='write' ? 'selected':''}>Write</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="grp-poll-${esc_key}" ${c.operation==='write'?'style="display:none"':''}>
+          <label class="field-label">Poll Interval (s)</label>
+          <input type="number" id="on-poll-${esc_key}" value="${c.poll_interval}" step="0.1" min="0.015"
+                 oninput="setCfgNum('${key}','poll_interval',this.value)">
+        </div>
+
+        <div class="form-group" id="grp-defval-${esc_key}" ${c.operation!=='write'?'style="display:none"':''}>
+          <label class="field-label">Default Value</label>
+          <input type="text" id="on-defval-${esc_key}" value="${c.default_value ?? ''}"
+                 oninput="setCfgTyped('${key}','default_value',this.value,'${c.sub.data_type}')">
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">Category</label>
+          <input type="text" id="on-cat-${esc_key}" value="${esc(c.category)}"
+                 oninput="setCfg('${key}','category',this.value)">
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">Unit (optional)</label>
+          <input type="text" id="on-unit-${esc_key}" value="${esc(c.unit)}"
+                 oninput="setCfg('${key}','unit',this.value)">
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">Min Value (optional)</label>
+          <input type="number" step="any" id="on-min-${esc_key}" value="${c.min_value ?? ''}"
+                 oninput="setCfgNumOpt('${key}','min_value',this.value)">
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">Max Value (optional)</label>
+          <input type="number" step="any" id="on-max-${esc_key}" value="${c.max_value ?? ''}"
+                 oninput="setCfgNumOpt('${key}','max_value',this.value)">
+        </div>
+
+        <div class="form-group">
+          <label class="field-label">Scale Factor (optional)</label>
+          <input type="number" step="any" id="on-scale-${esc_key}" value="${c.scale ?? ''}"
+                 oninput="setCfgNumOpt('${key}','scale',this.value)">
+        </div>
+
+        <div class="form-group" style="align-self:flex-end;padding-bottom:3px">
+          <div class="check-row">
+            <input type="checkbox" id="on-log-${esc_key}" ${c.log_enabled?'checked':''}
+                   onchange="setCfg('${key}','log_enabled',this.checked)">
+            <label for="on-log-${esc_key}">Log enabled</label>
+          </div>
+        </div>
+
+      </div>
+
+      ${isInt ? `
+      <div class="decompose-section">
+        <div class="decompose-hdr">
+          <span class="decompose-hdr-label">Bit Decomposition <span style="color:var(--text-muted)">(optional)</span></span>
+          <button class="btn btn-secondary btn-sm" onclick="addBit('${key}','${esc_key}')">+ Add bit field</button>
+        </div>
+        <div id="bitlist-${esc_key}"></div>
+      </div>` : ''}
+    </div>`;
+
+  return wrap;
+}
+
+function toggleOpBody(key) {
+  const ek   = key.replace(/:/g, '_');
+  const body = document.getElementById(`opbody-${ek}`);
+  const chev = document.getElementById(`chev4-${ek}`);
+  if (!body) return;
+  const open = body.classList.toggle('open');
+  chev.classList.toggle('open', open);
+}
+
+// helpers for setting cfg values
+function setCfg(key, field, val)        { if (_cfg[key]) _cfg[key][field] = val; }
+function setCfgNum(key, field, val)     { if (_cfg[key]) _cfg[key][field] = parseFloat(val) || 0; }
+function setCfgNumOpt(key, field, val)  { if (_cfg[key]) _cfg[key][field] = val === '' ? null : parseFloat(val); }
+function setCfgTyped(key, f, val, dtype){ if (_cfg[key]) _cfg[key][f] = typedVal(val, dtype); }
+function upd(id, val) { const e = document.getElementById(id); if (e) e.textContent = val; }
+
+function syncOpUI(key, ek) {
+  const op = _cfg[key]?.operation || 'read';
+  document.getElementById(`badge-${ek}`).textContent = op;
+  document.getElementById(`badge-${ek}`).className = `op-badge ${op}`;
+  const pollGrp   = document.getElementById(`grp-poll-${ek}`);
+  const defvalGrp = document.getElementById(`grp-defval-${ek}`);
+  if (pollGrp)   pollGrp.style.display   = op === 'write' ? 'none' : '';
+  if (defvalGrp) defvalGrp.style.display = op === 'write' ? '' : 'none';
+}
+
+/* -- Bit decompose -- */
+function addBit(key, ek) {
+  const c = _cfg[key];
+  if (!c) return;
+  const i = c.data_decompose.length;
+  c.data_decompose.push({ bit: i, num_bits: 1, name: `bit_${i}`, description: '', values: {'0':0,'1':1}, factor: 1.0 });
+  refreshBitList(key, ek);
+}
+
+function removeBit(key, ek, i) {
+  _cfg[key].data_decompose.splice(i, 1);
+  refreshBitList(key, ek);
+}
+
+function refreshBitList(key, ek) {
+  const c = _cfg[key];
+  const container = document.getElementById(`bitlist-${ek}`);
+  if (!container) return;
+  container.innerHTML = c.data_decompose.map((bd, i) => `
+    <div class="bit-item">
+      <div class="bit-item-hdr">
+        <span>Bit field ${i}</span>
+        <button class="btn btn-danger btn-sm" onclick="removeBit('${key}','${ek}',${i})">Remove</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="field-label">Bit Position</label>
+          <input type="number" value="${bd.bit}" min="0" max="63"
+                 onchange="_cfg['${key}'].data_decompose[${i}].bit=+this.value">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Num Bits</label>
+          <input type="number" value="${bd.num_bits??1}" min="1" max="16"
+                 onchange="_cfg['${key}'].data_decompose[${i}].num_bits=+this.value">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Name</label>
+          <input type="text" value="${esc(bd.name)}"
+                 onchange="_cfg['${key}'].data_decompose[${i}].name=this.value">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Description</label>
+          <input type="text" value="${esc(bd.description||'')}"
+                 onchange="_cfg['${key}'].data_decompose[${i}].description=this.value">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Value when bit=0</label>
+          <input type="number" step="any" value="${bd.values?.['0']??0}"
+                 onchange="_cfg['${key}'].data_decompose[${i}].values['0']=+this.value">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Value when bit=1</label>
+          <input type="number" step="any" value="${bd.values?.['1']??1}"
+                 onchange="_cfg['${key}'].data_decompose[${i}].values['1']=+this.value">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Factor</label>
+          <input type="number" step="any" min="0" value="${bd.factor??1.0}"
+                 onchange="_cfg['${key}'].data_decompose[${i}].factor=+this.value">
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+/* -------------------------------------------------------------------------
+   YAML generation
+------------------------------------------------------------------------- */
+function buildPayload() {
+  const ops = [];
+  _selected.forEach(key => {
+    const c = _cfg[key];
+    if (!c) return;
+    const op = {
+      name:           c.name,
+      index:          c.obj.index,
+      subindex:       c.sub.subindex,
+      operation:      c.operation,
+      data_type:      c.sub.data_type,
+      size:           c.sub.size,
+      description:    c.sub.name,
+      log_enabled:    c.log_enabled,
+      category:       c.category,
+      unit:           c.unit,
+      poll_interval:  c.poll_interval,
+      default_value:  c.default_value,
+      data_decompose: c.data_decompose || [],
+    };
+    if (c.scale     !== null && c.scale     !== undefined) op.scale     = c.scale;
+    if (c.min_value !== null && c.min_value !== undefined) op.min_value = c.min_value;
+    if (c.max_value !== null && c.max_value !== undefined) op.max_value = c.max_value;
+    ops.push(op);
+  });
+
+  return {
+    can_interface:    { interface: v('g-iface'), channel: v('g-channel'), bitrate: +v('g-bitrate') },
+    min_sdo_interval: +v('g-interval'),
+    nodes: [{
+      node_id:         +v('g-nodeid'),
+      name:             v('g-nodename'),
+      device_category:  v('g-devcat'),
+      sdo_timeout:     +v('g-timeout'),
+      sdo_operations:   ops,
+    }],
+    logging: {
+      enabled:        document.getElementById('g-log-en').checked,
+      file_path:       v('g-log-path'),
+      format:          v('g-log-fmt'),
+      buffer_size:    +v('g-log-buf'),
+      flush_interval: +v('g-log-flush'),
+    },
+  };
+}
+
+async function refreshYaml() {
+  const spin = document.getElementById('yaml-spinner');
+  const box  = document.getElementById('yaml-box');
+  spin.classList.remove('hidden');
+  box.textContent = '';
+  try {
+    const r = await fetch('/api/generate-yaml', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload()),
+    });
+    if (!r.ok) { const e = await r.json(); throw new Error(e.detail); }
+    box.textContent = await r.text();
+  } catch (err) {
+    box.textContent = `Error: ${err.message}`;
+  } finally {
+    spin.classList.add('hidden');
+  }
+}
+
+async function exportYaml() {
+  await refreshYaml();
+  const text = document.getElementById('yaml-box').textContent;
+  if (!text || text.startsWith('Error:') || text.startsWith('Click')) return;
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'sdo_config.yaml';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyYaml() {
+  const text = document.getElementById('yaml-box').textContent;
+  if (!text || text.startsWith('Click')) { await refreshYaml(); }
+  const latest = document.getElementById('yaml-box').textContent;
+  if (latest && !latest.startsWith('Error:')) {
+    try { await navigator.clipboard.writeText(latest); } catch {}
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Utilities
+------------------------------------------------------------------------- */
+function v(id)       { return document.getElementById(id)?.value ?? ''; }
+function esc(s)      { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function snakeCase(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,''); }
+function typedVal(s, dtype) {
+  if (!s) return null;
+  if (dtype.includes('float')) return parseFloat(s);
+  if (dtype === 'string') return s;
+  return parseInt(s, 10);
+}
+function guessCategory(idx) {
+  if (idx < 0x1200) return 'Device Info';
+  if (idx < 0x2000) return 'Communication';
+  if (idx < 0x6000) return 'Manufacturer';
+  return 'Application';
+}
+</script>
+</body>
+</html>

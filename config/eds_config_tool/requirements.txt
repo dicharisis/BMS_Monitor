@@ -1,0 +1,8 @@
+# EDS Config Tool dependencies
+# All packages below are already required by the main BMS Monitor project.
+
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+pyyaml>=6.0.1
+pydantic>=2.5.0
+python-multipart>=0.0.6   # required by FastAPI for file uploads
