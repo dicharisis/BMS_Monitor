@@ -19,13 +19,15 @@ from __future__ import annotations
 
 import io
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import yaml
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
+from starlette.middleware.base import BaseHTTPMiddleware
 
 # Allow running directly from this directory
 sys.path.insert(0, str(Path(__file__).parent))
@@ -40,6 +42,19 @@ app = FastAPI(
     description="Generate sdo_config.yaml from a CANopen EDS file.",
     version="1.0.0",
 )
+
+
+class _LogMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        t0 = time.monotonic()
+        print(f"[REQUEST]  {request.method} {request.url}", flush=True)
+        response = await call_next(request)
+        ms = (time.monotonic() - t0) * 1000
+        print(f"[RESPONSE] {request.method} {request.url.path} -> {response.status_code} ({ms:.1f} ms)", flush=True)
+        return response
+
+
+app.add_middleware(_LogMiddleware)
 
 _THIS_DIR = Path(__file__).parent
 
