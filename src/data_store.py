@@ -268,12 +268,19 @@ class DataStore:
         self._history_max_len = 1000
         self._logger: Optional[DataLogger] = None
         self._logging_enabled = False
+        self._log_all_sdo = False
 
     def configure_logging(self, enabled: bool, file_path: str = "logs/canopen_data.log",
                          format: str = "csv", buffer_size: int = 100,
-                         flush_interval: float = 5.0):
-        """Configure data logging."""
+                         flush_interval: float = 5.0, log_all_sdo: bool = False):
+        """Configure data logging.
+
+        When log_all_sdo is True every SDO operation is logged regardless of
+        the individual log_enabled flag on each sdo_operations entry.
+        When False (default) only entries with log_enabled: true are logged.
+        """
         self._logging_enabled = enabled
+        self._log_all_sdo = log_all_sdo
         if enabled:
             self._logger = DataLogger(file_path, format, buffer_size, flush_interval)
 
@@ -341,8 +348,9 @@ class DataStore:
             if history_key in self._history:
                 self._history[history_key].append((datetime.now(), value))
 
-            # Log if enabled
-            if self._logging_enabled and self._logger and sdo_value.log_enabled and error is None:
+            # Log if enabled: respect log_all_sdo override or per-value log_enabled
+            should_log = self._log_all_sdo or sdo_value.log_enabled
+            if self._logging_enabled and self._logger and should_log and error is None:
                 self._logger.log(node_id, sdo_value)
 
             # Notify subscribers
