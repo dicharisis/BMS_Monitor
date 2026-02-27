@@ -10,9 +10,9 @@ The single-page frontend is served from index.html in the same directory.
 Usage
 -----
     cd config/eds_config_tool
-    uvicorn app:app --host 0.0.0.0 --port 8888 --reload
+    uvicorn app:app --host 0.0.0.0 --port 8080
 
-Then open  http://localhost:8888  in your browser.
+Then open  http://localhost:8080  in your browser.
 """
 
 from __future__ import annotations
@@ -280,4 +280,4 @@ def _dump_yaml(data: dict) -> str:
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app:app", host="0.0.0.0", port=8888, reload=True)
+    uvicorn.run("app:app", host="0.0.0.0", port=8080, reload=False)
