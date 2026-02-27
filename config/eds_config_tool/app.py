@@ -121,6 +121,7 @@ class SDOOperationModel(BaseModel):
     min_value: Optional[float] = None
     max_value: Optional[float] = None
     default_value: Optional[Any] = None
+    log_group: str = ""
     data_decompose: List[BitDecomposeModel] = []
 
 
@@ -233,6 +234,9 @@ def _build_yaml_dict(config: ConfigRequest) -> dict:
 
             if op.operation == "write" and op.default_value is not None:
                 op_dict["default_value"] = op.default_value
+
+            if op.log_group:
+                op_dict["log_group"] = op.log_group
 
             if op.data_decompose:
                 op_dict["data_decompose"] = []

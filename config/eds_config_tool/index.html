@@ -715,6 +715,7 @@ function initCfg(key, obj, sub) {
     min_value:     null,
     max_value:     null,
     log_enabled:   true,
+    log_group:     '',
     data_decompose:[],
   };
 }
@@ -864,6 +865,13 @@ function buildOpEl(key, c) {
           </div>
         </div>
 
+        <div class="form-group">
+          <label class="field-label">Log Group (optional)</label>
+          <input type="text" id="on-grp-${esc_key}" value="${esc(c.log_group||'')}"
+                 placeholder="e.g. cell_voltages"
+                 oninput="setCfg('${key}','log_group',this.value)">
+        </div>
+
       </div>
 
       ${isInt ? `
@@ -990,6 +998,7 @@ function buildPayload() {
       unit:           c.unit,
       poll_interval:  c.poll_interval,
       default_value:  c.default_value,
+      log_group:      c.log_group || '',
       data_decompose: c.data_decompose || [],
     };
     if (c.scale     !== null && c.scale     !== undefined) op.scale     = c.scale;
