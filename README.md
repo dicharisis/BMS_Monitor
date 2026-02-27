@@ -16,7 +16,12 @@ A real-time Battery Management System (BMS) monitoring application with CANopen 
 ```
 BMS_Monitor/
 ├── config/
-│   └── sdo_config.yaml      # SDO operations configuration
+│   ├── sdo_config.yaml          # SDO operations configuration
+│   └── eds_config_tool/         # Web app for generating sdo_config.yaml
+│       ├── app.py               # FastAPI server
+│       ├── eds_parser.py        # CANopen EDS file parser
+│       ├── index.html           # Single-page UI
+│       └── requirements.txt
 ├── src/
 │   ├── __init__.py
 │   ├── canopen_client.py    # CANopen SDO client thread
@@ -96,6 +101,105 @@ Open your browser and navigate to:
 ```
 http://localhost:8080
 ```
+
+## EDS Config Tool
+
+The **EDS Config Tool** is a browser-based helper app that generates the
+`sdo_config.yaml` configuration file from a CANopen EDS (Electronic Data Sheet)
+file. Instead of writing the YAML by hand, you upload the device's `.eds` file,
+select which objects to monitor, tweak parameters, and download a ready-to-use
+config.
+
+### Installation
+
+The tool shares the same dependencies as the main project. Install them once
+from either requirements file:
+
+```bash
+pip install -r config/eds_config_tool/requirements.txt
+```
+
+### Starting the Tool
+
+```bash
+cd config/eds_config_tool
+uvicorn app:app --host 0.0.0.0 --port 8888 --reload
+```
+
+Then open **http://localhost:8888** in your browser.
+
+### Workflow
+
+#### Step 1 – Upload an EDS File
+
+1. Click **"Choose .eds file"** and select the EDS file for your CANopen device.
+2. Click **"Parse EDS"**. The tool parses the file and populates the object list.
+
+#### Step 2 – Configure the CAN Interface
+
+Fill in the global settings at the top of the page:
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| Interface | `pcan` | CAN driver (`pcan`, `socketcan`, …) |
+| Channel | `PCAN_USBBUS1` | Interface channel |
+| Bitrate | `500000` | CAN bus bitrate in bps |
+| Min SDO Interval | `0.015` | Minimum time between SDO requests (seconds) |
+
+#### Step 3 – Select and Configure SDO Operations
+
+The parsed object list shows every entry from the EDS file. For each object:
+
+1. **Check the box** next to any object/subindex you want to monitor or control.
+2. Adjust the fields that appear:
+   - **Name** – Python-safe identifier used in the YAML and dashboard.
+   - **Operation** – `read` (poll the device) or `write` (send a value).
+   - **Poll Interval** – How often to read the value, in seconds (read ops only).
+   - **Unit** – Display unit shown on the dashboard (e.g. `V`, `A`, `°C`).
+   - **Scale** – Optional multiplier applied to the raw value before display.
+   - **Min / Max** – Expected value range for out-of-range alerting.
+   - **Log Enabled** – Toggle CSV/JSON logging for this parameter.
+   - **Category** – Grouping label for the web dashboard.
+
+#### Step 4 – Configure Logging
+
+In the **Logging** section at the bottom:
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| Enabled | `true` | Enable data logging |
+| File Path | `logs/canopen_data.log` | Output log path |
+| Format | `csv` | `csv` or `json` |
+| Buffer Size | `100` | Records buffered before flush |
+| Flush Interval | `5.0` | Seconds between buffer flushes |
+
+#### Step 5 – Generate and Download
+
+Click **"Generate YAML"**. The browser downloads `sdo_config.yaml`. Place it in
+the `config/` directory (replacing the existing file if present) and start the
+main application:
+
+```bash
+python -m src.main -c config/sdo_config.yaml
+```
+
+### EDS Config Tool API
+
+The tool also exposes a REST API if you need to automate config generation:
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/parse-eds` | POST | Upload a `.eds` file; returns parsed object dict as JSON |
+| `/api/generate-yaml` | POST | Accept a JSON config payload; returns `sdo_config.yaml` |
+
+Example – parse an EDS file from the command line:
+
+```bash
+curl -X POST http://localhost:8888/api/parse-eds \
+     -F "file=@my_device.eds" | python -m json.tool
+```
+
+---
 
 ## Configuration
 
