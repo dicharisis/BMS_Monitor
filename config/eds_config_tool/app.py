@@ -49,6 +49,7 @@ _THIS_DIR = Path(__file__).parent
 # ---------------------------------------------------------------------------
 
 @app.get("/", response_class=HTMLResponse)
+@app.get("/index.html", response_class=HTMLResponse)
 async def root() -> HTMLResponse:
     html_path = _THIS_DIR / "index.html"
     if not html_path.exists():
